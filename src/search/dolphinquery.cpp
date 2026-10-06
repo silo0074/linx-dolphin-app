@@ -111,6 +111,20 @@ Search::DolphinQuery::DolphinQuery(const QUrl &url, const QUrl &backupSearchPath
         }
         m_searchTerm = query.queryItemValue(QStringLiteral("search"), QUrl::FullyDecoded);
         m_searchThrough = query.queryItemValue(QStringLiteral("checkContent")) == QLatin1String("yes") ? SearchThrough::FileContents : SearchThrough::FileNames;
+
+        if (query.hasQueryItem(QStringLiteral("matchWord"))) {
+            m_matchWord = (query.queryItemValue(QStringLiteral("matchWord")) == QStringLiteral("1"));
+        }
+        if (query.hasQueryItem(QStringLiteral("matchCase"))) {
+            m_matchCase = (query.queryItemValue(QStringLiteral("matchCase")) == QStringLiteral("1"));
+        }
+        if (query.hasQueryItem(QStringLiteral("syntax"))) {
+            m_isRegEx = (query.queryItemValue(QStringLiteral("syntax")) == QStringLiteral("regex"));
+        }
+        if (query.hasQueryItem(QStringLiteral("matchMode"))) {
+            const QString modeStr = query.queryItemValue(QStringLiteral("matchMode"));
+            m_searchMode = (modeStr == QStringLiteral("or")) ? SearchMode::Or : SearchMode::And;
+        }
         return;
     }
 
@@ -219,6 +233,27 @@ QUrl DolphinQuery::toUrl() const
         qUrlQuery.addQueryItem(QStringLiteral("url"), QUrl::toPercentEncoding(filenamesearchEverywherePath));
     }
     qUrlQuery.addQueryItem(QStringLiteral("title"), QUrl::toPercentEncoding(title()));
+
+    if (m_isRegEx) {
+        qUrlQuery.addQueryItem(QStringLiteral("syntax"), QStringLiteral("regex"));
+    } else {
+        // Only set syntax=wordlist if there are multiple search terms/words
+        if (splitOutsideQuotes(m_searchTerm).count() > 1) {
+            qUrlQuery.addQueryItem(QStringLiteral("syntax"), QStringLiteral("wordlist"));
+        }
+
+        if (m_matchWord) {
+            qUrlQuery.addQueryItem(QStringLiteral("matchWord"), QStringLiteral("1"));
+        }
+
+        if (m_searchMode == SearchMode::Or) {
+            qUrlQuery.addQueryItem(QStringLiteral("matchMode"), QStringLiteral("or"));
+        }
+    }
+
+    if (m_matchCase) {
+        qUrlQuery.addQueryItem(QStringLiteral("matchCase"), QStringLiteral("1"));
+    }
 
     url.setQuery(qUrlQuery);
     return url;

@@ -213,7 +213,7 @@ void Bar::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
     m_searchTermEditor->setPlaceholderText(dolphinQuery->searchTool() == SearchTool::Filenamesearch
                                                    && dolphinQuery->searchThrough() == SearchThrough::FileContents
                                                ? i18nc("@info:placeholder", "Search in file contents…")
-                                               : i18n("Search…"));
+                                               : i18nc("@info:placeholder", "Search… (use \"quotes for exact phrase\")"));
     m_saveSearchAction->setEnabled(::isSearchConfigured(dolphinQuery));
     m_fromHereButton->setChecked(dolphinQuery->searchLocations() == SearchLocations::FromHere);
     m_everywhereButton->setChecked(dolphinQuery->searchLocations() == SearchLocations::Everywhere);

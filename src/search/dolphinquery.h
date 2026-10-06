@@ -228,6 +228,47 @@ public:
      */
     QString title() const;
 
+    enum class SearchMode {
+        And,
+        Or
+    };
+
+    inline bool matchWord() const
+    {
+        return m_matchWord;
+    }
+    inline void setMatchWord(bool matchWord)
+    {
+        m_matchWord = matchWord;
+    }
+
+    inline bool matchCase() const
+    {
+        return m_matchCase;
+    }
+    inline void setMatchCase(bool matchCase)
+    {
+        m_matchCase = matchCase;
+    }
+
+    inline bool isRegEx() const
+    {
+        return m_isRegEx;
+    }
+    inline void setIsRegEx(bool isRegEx)
+    {
+        m_isRegEx = isRegEx;
+    }
+
+    inline SearchMode searchMode() const
+    {
+        return m_searchMode;
+    }
+    inline void setSearchMode(SearchMode mode)
+    {
+        m_searchMode = mode;
+    }
+
 private:
 #if HAVE_BALOO
     /** Parses a Baloo::Query to extract its separate components */
@@ -286,6 +327,11 @@ private:
      * So this variable simply stores anything we don't recognize and reproduces it when exporting to a Baloo URL.
      */
     QStringList m_unrecognizedBalooQueryStrings;
+
+    bool m_matchWord = SearchSettings::matchWord();
+    bool m_matchCase = false;
+    bool m_isRegEx = false;
+    SearchMode m_searchMode = SearchMode::And;
 
     friend DolphinQueryTest;
 };

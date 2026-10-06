@@ -18,5 +18,21 @@
             <label>SearchTool</label>
             <default>Filenamesearch</default>
         </entry>
+	    <entry name="MatchWord" type="Bool">
+            <label>Match whole words only</label>
+            <default>true</default>
+        </entry>
+        <entry name="MatchCase" type="Bool">
+            <label>Perform case-sensitive matching</label>
+            <default>false</default>
+        </entry>
+        <entry name="RegEx" type="Bool">
+            <label>Use regular expressions</label>
+            <default>false</default>
+        </entry>
+        <entry name="SearchMode" type="String">
+            <label>Search logical operator mode (And/Or)</label>
+            <default>And</default>
+        </entry>
     </group>
 </kcfg>

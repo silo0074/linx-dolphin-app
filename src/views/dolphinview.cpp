@@ -71,6 +71,7 @@
 #if KIO_VERSION < QT_VERSION_CHECK(6, 31, 0)
 #include <QFile>
 #endif
+#include "dolphindebug.h"
 #include <QGraphicsOpacityEffect>
 #include <QGraphicsSceneDragDropEvent>
 #include <QLabel>
@@ -81,6 +82,7 @@
 #include <QSize>
 #include <QTimer>
 #include <QToolTip>
+#include <QUrlQuery>
 #include <QVBoxLayout>
 
 DolphinView::DolphinView(const QUrl &url, QWidget *parent)
@@ -821,17 +823,9 @@ void DolphinView::setUrl(const QUrl &url)
     }
 
     clearSelection();
+    hideToolTip();
 
     m_url = url;
-
-    // The new folder is not writable until its listing completes in slotDirectoryLoadingCompleted().
-    // A refresh of the same folder keeps its state.
-    if (m_isFolderWritable) {
-        m_isFolderWritable = false;
-        Q_EMIT writeStateChanged(m_isFolderWritable);
-    }
-
-    hideToolTip();
 
     disconnect(m_view, &DolphinItemListView::roleEditingFinished, this, &DolphinView::slotRoleEditingFinished);
 

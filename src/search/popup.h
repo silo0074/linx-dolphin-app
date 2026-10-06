@@ -17,11 +17,14 @@
 #include <QUrl>
 
 class KContextualHelpButton;
+class QButtonGroup;
+class QCheckBox;
 class QRadioButton;
 class QToolButton;
 
 namespace Search
 {
+class AdvancedSettingsSelector;
 class DateSelector;
 class FileTypeSelector;
 class MinimumRatingSelector;
@@ -77,11 +80,19 @@ private:
     QRadioButton *m_searchInFileNamesRadioButton = nullptr;
     QRadioButton *m_searchInFileContentsRadioButton = nullptr;
     QRadioButton *m_filenamesearchRadioButton = nullptr;
+    QWidget *m_advancedSettingsContainerWidget = nullptr;
+    QCheckBox *m_matchWordCheckBox = nullptr;
+    QCheckBox *m_matchCaseCheckBox = nullptr;
+    QCheckBox *m_regExCheckBox = nullptr;
+    QRadioButton *m_andSearchRadioButton = nullptr;
+    QRadioButton *m_orSearchRadioButton = nullptr;
+    QButtonGroup *m_searchModeButtonGroup = nullptr;
     KContextualHelpButton *m_filenamesearchContextualHelpButton = nullptr;
     QRadioButton *m_balooRadioButton = nullptr;
     KContextualHelpButton *m_balooContextualHelpButton = nullptr;
     /** A container widget for easy showing/hiding of all selectors. */
     QWidget *m_selectorsLayoutWidget = nullptr;
+    AdvancedSettingsSelector *m_advancedSettingsSelector = nullptr;
     /** Allows to set the file type each search result is expected to have. */
     FileTypeSelector *m_typeSelector = nullptr;
     /** Allows to set a date since when each search result needs to have been modified. */

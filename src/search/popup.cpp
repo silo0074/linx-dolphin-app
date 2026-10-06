@@ -10,6 +10,7 @@
 #include "config-dolphin.h"
 #include "dolphinpackageinstaller.h"
 #include "global.h"
+#include "selectors/advancedsettingsselector.h"
 #include "selectors/dateselector.h"
 #include "selectors/filetypeselector.h"
 #include "selectors/minimumratingselector.h"
@@ -23,6 +24,8 @@
 #include <KService>
 
 #include <QButtonGroup>
+#include <QCheckBox>
+#include <QGroupBox>
 #ifdef Q_OS_WIN
 #include <QDesktopServices>
 #endif
@@ -242,6 +245,32 @@ QWidget *Popup::init()
     verticalMainLayout->addWidget(m_selectorsLayoutWidget);
 #endif // HAVE_BALOO
 
+    /// Add UI options for Match Word, Match Case, Regex, and Search Mode (AND/OR).
+    // Create a container widget for advanced settings.
+    m_advancedSettingsContainerWidget = new QWidget{containerWidget};
+    auto advancedSettingsLayout = new QVBoxLayout{m_advancedSettingsContainerWidget};
+    advancedSettingsLayout->setContentsMargins(0, 0, 0, 0); // No extra margins needed here
+
+    m_advancedSettingsSelector = new AdvancedSettingsSelector{m_searchConfiguration, m_advancedSettingsContainerWidget};
+    connect(m_advancedSettingsSelector, &AdvancedSettingsSelector::configurationChanged, this, [this](const DolphinQuery &query) {
+        // Settings are loaded in dolphinquery.h.
+        // Save persistent search preferences to disk if desired.
+        // Not all options are saved to disk. Some like OR and regex are treated as
+        // session-state rather than permanent global defaults.
+        SearchSettings::setMatchWord(query.matchWord());
+
+        // Rare case usage, most likely user don't want remembered next time.
+        // SearchSettings::setMatchCase(query.matchCase());
+        // SearchSettings::setRegEx(query.isRegEx());
+        // SearchSettings::setSearchMode(query.searchMode() == DolphinQuery::SearchMode::Or ? QStringLiteral("Or") : QStringLiteral("And"));
+        SearchSettings::self()->save();
+
+        // Forward the signal up to Bar so the search updates
+        Q_EMIT configurationChanged(query);
+    });
+    advancedSettingsLayout->addWidget(m_advancedSettingsSelector);
+    verticalMainLayout->addWidget(m_advancedSettingsContainerWidget);
+
     /**
      * Dolphin cannot provide every advanced search workflow, so here at the end we need to push users to more dedicated search tools if what Dolphin provides
      * turns out to be insufficient.
@@ -264,6 +293,13 @@ void Popup::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
 {
     m_searchInFileNamesRadioButton->setChecked(dolphinQuery->searchThrough() == SearchThrough::FileNames);
     m_searchInFileContentsRadioButton->setChecked(dolphinQuery->searchThrough() == SearchThrough::FileContents);
+
+    // Show when filenamesearch is used, hide when Baloo is used.
+    const bool isFilenameSearch = (dolphinQuery->searchTool() == SearchTool::Filenamesearch);
+    m_advancedSettingsContainerWidget->setVisible(isFilenameSearch);
+    if (isFilenameSearch) {
+        m_advancedSettingsSelector->updateStateToMatch(dolphinQuery);
+    }
 
     // When we build without Baloo, there is only one search tool available and no UI to switch.
 #if HAVE_BALOO
@@ -311,17 +347,24 @@ void Popup::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
         m_tagsSelector->updateStateToMatch(dolphinQuery);
     } else {
 #endif // HAVE_BALOO
-        m_searchInFileContentsRadioButton->setText(i18nc("@option:radio Search in:", "File contents"));
+        m_searchInFileContentsRadioButton->setText(i18nc("@option:radio Search in:", "File names and contents"));
 #if HAVE_BALOO
     }
 
     /// Show/Hide Baloo-specific selectors.
-    m_selectorsLayoutWidget->setVisible(m_balooRadioButton->isChecked());
-    const int columnWidth = std::max(
-        {m_typeSelector->sizeHint().width(), m_dateSelector->sizeHint().width(), m_ratingSelector->sizeHint().width(), m_tagsSelector->sizeHint().width()});
-    static_cast<QGridLayout *>(m_selectorsLayoutWidget->layout())->setColumnMinimumWidth(0, columnWidth);
-    static_cast<QGridLayout *>(m_selectorsLayoutWidget->layout())->setColumnMinimumWidth(1, columnWidth);
-    resizeToFitContents();
+    // Should only be called when the Baloo selectors container actually changes its visibility
+    // (i.e., when switching between Filenamesearch and Baloo).
+    // The if() check fixes a creeping window bug where popup window moves to right everytime
+    // resizeToFitContents() is called.
+    const bool shouldShowSelectors = m_balooRadioButton->isChecked();
+    if (m_selectorsLayoutWidget->isVisible() != shouldShowSelectors) {
+        m_selectorsLayoutWidget->setVisible(m_balooRadioButton->isChecked());
+        const int columnWidth = std::max(
+            {m_typeSelector->sizeHint().width(), m_dateSelector->sizeHint().width(), m_ratingSelector->sizeHint().width(), m_tagsSelector->sizeHint().width()});
+        static_cast<QGridLayout *>(m_selectorsLayoutWidget->layout())->setColumnMinimumWidth(0, columnWidth);
+        static_cast<QGridLayout *>(m_selectorsLayoutWidget->layout())->setColumnMinimumWidth(1, columnWidth);
+        resizeToFitContents();
+    }
 #endif // HAVE_BALOO
 
     KService::Ptr kFind = KService::serviceByDesktopName(kFindDesktopName);
