@@ -212,7 +212,7 @@ void Bar::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
     // the placeholder then. But when names are not searched we change the placeholder message to make this clear.
     m_searchTermEditor->setPlaceholderText(dolphinQuery->searchTool() == SearchTool::Filenamesearch
                                                    && dolphinQuery->searchThrough() == SearchThrough::FileContents
-                                               ? i18nc("@info:placeholder", "Search in file contents…")
+                                               ? i18nc("@info:placeholder", "Search in file contents… (use \"quotes for exact phrase\")")
                                                : i18nc("@info:placeholder", "Search… (use \"quotes for exact phrase\")"));
     m_saveSearchAction->setEnabled(::isSearchConfigured(dolphinQuery));
     m_fromHereButton->setChecked(dolphinQuery->searchLocations() == SearchLocations::FromHere);
@@ -241,6 +241,79 @@ void Bar::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
             // Please make sure your translation of the path to the Search settings page is identical to translation there.
             : xi18nc("@info:tooltip", "Search all indexed locations.<nl/><nl/>Configure which locations are indexed in <interface>System Settings|Workspace|Search</interface>."));
     // clang-format on
+
+    auto updateAdvancedChip = [this](bool shouldExist,
+                                     QToolButton *&chip,
+                                     const QString &text,
+                                     const QString &toolTip,
+                                     std::function<void(DolphinQuery &)> resetAction) -> QToolButton * {
+        if (shouldExist) {
+            if (!chip) {
+                chip = new QToolButton(nullptr);
+                chip->setText(text);
+                chip->setToolTip(toolTip);
+                chip->setAutoRaise(false);
+                chip->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+                chip->setIcon(QIcon::fromTheme(QStringLiteral("dialog-close")));
+                // Places the close icon on the right side of the chip
+                chip->setLayoutDirection(Qt::RightToLeft);
+                // Reduce padding and the gap between text and icon
+                chip->setStyleSheet(QStringLiteral("QToolButton { padding: 1px 4px; spacing: 2px; }"));
+                connect(chip, &QToolButton::clicked, this, [this, resetAction]() {
+                    DolphinQuery searchConfigurationCopy = *m_searchConfiguration;
+                    resetAction(searchConfigurationCopy);
+                    slotConfigurationChanged(searchConfigurationCopy);
+                });
+                chip->hide();
+                chip->setMaximumHeight(m_fromHereButton->height());
+                m_secondRowLayout->addWidget(chip);
+                chip->show();
+            }
+            return chip;
+        }
+        if (chip) {
+            chip->deleteLater();
+            chip = nullptr;
+        }
+        return nullptr;
+    };
+
+    const bool isFilenameSearch = (dolphinQuery->searchTool() == SearchTool::Filenamesearch);
+    const char *chipTooltip = "Turn option off";
+
+    m_matchWordChip = updateAdvancedChip(isFilenameSearch && dolphinQuery->matchWord() && !dolphinQuery->isRegEx(),
+                                         m_matchWordChip,
+                                         i18nc("@info:chip", "Match Word"),
+                                         i18nc("@info:tooltip", chipTooltip),
+                                         [](DolphinQuery &q) {
+                                             q.setMatchWord(false);
+                                             SearchSettings::setMatchWord(false);
+                                             SearchSettings::self()->save();
+                                         });
+
+    m_matchCaseChip = updateAdvancedChip(isFilenameSearch && dolphinQuery->matchCase(),
+                                         m_matchCaseChip,
+                                         i18nc("@info:chip", "Match Case"),
+                                         i18nc("@info:tooltip", chipTooltip),
+                                         [](DolphinQuery &q) {
+                                             q.setMatchCase(false);
+                                         });
+
+    m_regExChip = updateAdvancedChip(isFilenameSearch && dolphinQuery->isRegEx(),
+                                     m_regExChip,
+                                     i18nc("@info:chip", "Regex"),
+                                     i18nc("@info:tooltip", chipTooltip),
+                                     [](DolphinQuery &q) {
+                                         q.setIsRegEx(false);
+                                     });
+
+    m_orChip = updateAdvancedChip(isFilenameSearch && dolphinQuery->searchMode() == DolphinQuery::SearchMode::Or && !dolphinQuery->isRegEx(),
+                                  m_orChip,
+                                  i18nc("@info:chip", "OR"),
+                                  i18nc("@info:tooltip", chipTooltip),
+                                  [](DolphinQuery &q) {
+                                      q.setSearchMode(DolphinQuery::SearchMode::And);
+                                  });
 
     auto updateChip = [this, &dolphinQuery]<typename Selector>(bool shouldExist, Chip<Selector> *chip) -> Chip<Selector> * {
         if (shouldExist) {

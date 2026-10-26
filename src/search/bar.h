@@ -208,6 +208,14 @@ private:
     Chip<MinimumRatingSelector> *m_minimumRatingSelectorChip = nullptr;
     Chip<TagsSelector> *m_requiredTagsSelectorChip = nullptr;
 
+    // Chip-style buttons to indicate active search options on the search bar
+    // that when clicked disables that option.
+    QToolButton *m_matchWordChip = nullptr;
+    QToolButton *m_matchCaseChip = nullptr;
+    QToolButton *m_regExChip = nullptr;
+    QToolButton *m_andChip = nullptr;
+    QToolButton *m_orChip = nullptr;
+
     /// Starts a new search when the user has finished typing the search term.
     QTimer *m_startSearchTimer = nullptr;
 
