@@ -121,6 +121,9 @@ Search::DolphinQuery::DolphinQuery(const QUrl &url, const QUrl &backupSearchPath
         if (query.hasQueryItem(QStringLiteral("syntax"))) {
             m_isRegEx = (query.queryItemValue(QStringLiteral("syntax")) == QStringLiteral("regex"));
         }
+        if (query.hasQueryItem(QStringLiteral("includeHidden"))) {
+            m_searchHidden = (query.queryItemValue(QStringLiteral("includeHidden")) == QStringLiteral("yes"));
+        }
         if (query.hasQueryItem(QStringLiteral("matchMode"))) {
             const QString modeStr = query.queryItemValue(QStringLiteral("matchMode"));
             m_searchMode = (modeStr == QStringLiteral("or")) ? SearchMode::Or : SearchMode::And;
@@ -226,14 +229,6 @@ QUrl DolphinQuery::toUrl() const
         qUrlQuery.addQueryItem(QStringLiteral("checkContent"), QStringLiteral("yes"));
     }
 
-    if (m_searchLocations == SearchLocations::FromHere && m_searchPath.isValid()) {
-        qUrlQuery.addQueryItem(QStringLiteral("url"), QUrl::toPercentEncoding(m_searchPath.url()));
-    } else {
-        // Search in root which is considered searching "everywhere".
-        qUrlQuery.addQueryItem(QStringLiteral("url"), QUrl::toPercentEncoding(filenamesearchEverywherePath));
-    }
-    qUrlQuery.addQueryItem(QStringLiteral("title"), QUrl::toPercentEncoding(title()));
-
     if (m_isRegEx) {
         qUrlQuery.addQueryItem(QStringLiteral("syntax"), QStringLiteral("regex"));
     } else {
@@ -254,6 +249,18 @@ QUrl DolphinQuery::toUrl() const
     if (m_matchCase) {
         qUrlQuery.addQueryItem(QStringLiteral("matchCase"), QStringLiteral("1"));
     }
+
+    if (m_searchHidden) {
+        qUrlQuery.addQueryItem(QStringLiteral("includeHidden"), QStringLiteral("yes"));
+    }
+
+    if (m_searchLocations == SearchLocations::FromHere && m_searchPath.isValid()) {
+        qUrlQuery.addQueryItem(QStringLiteral("url"), QUrl::toPercentEncoding(m_searchPath.url()));
+    } else {
+        // Search in root which is considered searching "everywhere".
+        qUrlQuery.addQueryItem(QStringLiteral("url"), QUrl::toPercentEncoding(filenamesearchEverywherePath));
+    }
+    qUrlQuery.addQueryItem(QStringLiteral("title"), QUrl::toPercentEncoding(title()));
 
     url.setQuery(qUrlQuery);
     return url;

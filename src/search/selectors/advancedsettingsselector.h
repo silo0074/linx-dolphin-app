@@ -43,6 +43,7 @@ private:
     QCheckBox *m_matchWordCheckBox = nullptr;
     QCheckBox *m_matchCaseCheckBox = nullptr;
     QCheckBox *m_regExCheckBox = nullptr;
+    QCheckBox *m_searchHiddenCheckBox = nullptr;
     QRadioButton *m_andSearchRadioButton = nullptr;
     QRadioButton *m_orSearchRadioButton = nullptr;
 };

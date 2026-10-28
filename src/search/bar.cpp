@@ -307,6 +307,14 @@ void Bar::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
                                          q.setIsRegEx(false);
                                      });
 
+    m_searchHiddenChip = updateAdvancedChip(isFilenameSearch && dolphinQuery->isSearchHidden(),
+                                            m_searchHiddenChip,
+                                            i18nc("@info:chip", "Search Hidden"),
+                                            i18nc("@info:tooltip", chipTooltip),
+                                            [](DolphinQuery &q) {
+                                                q.setSearchHidden(false);
+                                            });
+
     m_orChip = updateAdvancedChip(isFilenameSearch && dolphinQuery->searchMode() == DolphinQuery::SearchMode::Or && !dolphinQuery->isRegEx(),
                                   m_orChip,
                                   i18nc("@info:chip", "OR"),

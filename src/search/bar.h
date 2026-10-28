@@ -213,6 +213,7 @@ private:
     QToolButton *m_matchWordChip = nullptr;
     QToolButton *m_matchCaseChip = nullptr;
     QToolButton *m_regExChip = nullptr;
+    QToolButton *m_searchHiddenChip = nullptr;
     QToolButton *m_andChip = nullptr;
     QToolButton *m_orChip = nullptr;
 

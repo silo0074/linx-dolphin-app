@@ -50,6 +50,10 @@ AdvancedSettingsSelector::AdvancedSettingsSelector(std::shared_ptr<const Dolphin
                                       "Search for: jpe?g\n"
                                       "• 'e?' makes the 'e' optional, so it matches both 'jpg' and 'jpeg'."));
 
+    // Search hidden files/folders
+    m_searchHiddenCheckBox = new QCheckBox(i18nc("@option:check", "Search hidden"), menuWidget);
+    m_searchHiddenCheckBox->setToolTip(i18nc("@info:tooltip", "Search in hidden files and folders."));
+
     // AND and OR
     m_andSearchRadioButton = new QRadioButton(i18nc("@option:radio", "AND"), menuWidget);
     m_andSearchRadioButton->setToolTip(i18nc("@info:tooltip", "All search terms must be present in the file."));
@@ -59,6 +63,7 @@ AdvancedSettingsSelector::AdvancedSettingsSelector(std::shared_ptr<const Dolphin
     layout->addWidget(m_matchWordCheckBox, 0, 0);
     layout->addWidget(m_matchCaseCheckBox, 1, 0);
     layout->addWidget(m_regExCheckBox, 2, 0);
+    layout->addWidget(m_searchHiddenCheckBox, 3, 0);
 
     // Add a label before the AND/OR radio buttons
     auto modeLabel = new QLabel(i18nc("@label:group", "Match mode:"), menuWidget);
@@ -67,7 +72,7 @@ AdvancedSettingsSelector::AdvancedSettingsSelector(std::shared_ptr<const Dolphin
     modeLayout->addWidget(modeLabel);
     modeLayout->addWidget(m_andSearchRadioButton);
     modeLayout->addWidget(m_orSearchRadioButton);
-    layout->addLayout(modeLayout, 3, 0);
+    layout->addLayout(modeLayout, 4, 0);
 
     auto widgetAction = new QWidgetAction(menu);
     widgetAction->setDefaultWidget(menuWidget);
@@ -99,6 +104,14 @@ AdvancedSettingsSelector::AdvancedSettingsSelector(std::shared_ptr<const Dolphin
             return;
         DolphinQuery copy = *m_searchConfiguration;
         copy.setIsRegEx(checked);
+        Q_EMIT configurationChanged(copy);
+    });
+
+    connect(m_searchHiddenCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
+        if (m_searchConfiguration->isSearchHidden() == checked)
+            return;
+        DolphinQuery copy = *m_searchConfiguration;
+        copy.setSearchHidden(checked);
         Q_EMIT configurationChanged(copy);
     });
 
@@ -139,12 +152,14 @@ void AdvancedSettingsSelector::updateState(const std::shared_ptr<const DolphinQu
     const QSignalBlocker b1(m_matchWordCheckBox);
     const QSignalBlocker b2(m_matchCaseCheckBox);
     const QSignalBlocker b3(m_regExCheckBox);
-    const QSignalBlocker b4(m_andSearchRadioButton);
-    const QSignalBlocker b5(m_orSearchRadioButton);
+    const QSignalBlocker b4(m_searchHiddenCheckBox);
+    const QSignalBlocker b5(m_andSearchRadioButton);
+    const QSignalBlocker b6(m_orSearchRadioButton);
 
     m_matchWordCheckBox->setChecked(dolphinQuery->matchWord());
     m_matchCaseCheckBox->setChecked(dolphinQuery->matchCase());
     m_regExCheckBox->setChecked(dolphinQuery->isRegEx());
+    m_searchHiddenCheckBox->setChecked(dolphinQuery->isSearchHidden());
     m_andSearchRadioButton->setChecked(dolphinQuery->searchMode() == DolphinQuery::SearchMode::And);
     m_orSearchRadioButton->setChecked(dolphinQuery->searchMode() == DolphinQuery::SearchMode::Or);
 

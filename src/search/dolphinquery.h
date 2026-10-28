@@ -260,6 +260,15 @@ public:
         m_isRegEx = isRegEx;
     }
 
+    inline bool isSearchHidden() const
+    {
+        return m_searchHidden;
+    }
+    inline void setSearchHidden(bool searchHidden)
+    {
+        m_searchHidden = searchHidden;
+    }
+
     inline SearchMode searchMode() const
     {
         return m_searchMode;
@@ -331,6 +340,7 @@ private:
     bool m_matchWord = SearchSettings::matchWord();
     bool m_matchCase = false;
     bool m_isRegEx = false;
+    bool m_searchHidden = false;
     SearchMode m_searchMode = SearchMode::And;
 
     friend DolphinQueryTest;
