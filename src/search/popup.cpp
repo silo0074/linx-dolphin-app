@@ -12,6 +12,7 @@
 #include "global.h"
 #include "selectors/advancedsettingsselector.h"
 #include "selectors/dateselector.h"
+#include "selectors/deepsearchselector.h"
 #include "selectors/filetypeselector.h"
 #include "selectors/minimumratingselector.h"
 #include "selectors/tagsselector.h"
@@ -29,6 +30,7 @@
 #ifdef Q_OS_WIN
 #include <QDesktopServices>
 #endif
+#include <QFile>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
@@ -55,6 +57,33 @@ QString Search::balooUiName()
     // i18n: Localized name for the Baloo search tool for use in user interfaces.
     return i18n("File Indexing");
 };
+
+QString getDistributionInstallCommand()
+{
+    QString installerCmd = QStringLiteral("sudo apt install ripgrep-all ffmpeg pandoc poppler-utils"); // Default fallback
+    QString distroName = QStringLiteral("Linux");
+
+    QFile file(QStringLiteral("/etc/os-release"));
+    if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QTextStream in(&file);
+        QString content = in.readAll();
+
+        if (content.contains(QStringLiteral("ID=arch")) || content.contains(QStringLiteral("ID_LIKE=arch"))) {
+            distroName = QStringLiteral("Arch Linux");
+            installerCmd = QStringLiteral("sudo pacman -S ripgrep-all pandoc poppler ffmpeg");
+        } else if (content.contains(QStringLiteral("ID=fedora")) || content.contains(QStringLiteral("ID_LIKE=fedora"))) {
+            distroName = QStringLiteral("Fedora");
+            installerCmd = QStringLiteral("sudo dnf install ripgrep-all pandoc poppler-utils ffmpeg");
+        } else if (content.contains(QStringLiteral("ID=opensuse")) || content.contains(QStringLiteral("ID_LIKE=suse"))) {
+            distroName = QStringLiteral("openSUSE");
+            installerCmd = QStringLiteral("sudo zypper install ripgrep-all pandoc poppler-tools ffmpeg");
+        } else if (content.contains(QStringLiteral("ID=ubuntu")) || content.contains(QStringLiteral("ID_LIKE=debian"))) {
+            distroName = QStringLiteral("Ubuntu/Debian");
+            installerCmd = QStringLiteral("sudo apt install ripgrep-all pandoc poppler-utils ffmpeg");
+        }
+    }
+    return installerCmd;
+}
 
 Popup::Popup(std::shared_ptr<const DolphinQuery> dolphinQuery, QWidget *parent)
     : WidgetMenu{parent}
@@ -247,11 +276,11 @@ QWidget *Popup::init()
 
     /// Add UI options for Match Word, Match Case, Regex, and Search Mode (AND/OR).
     // Create a container widget for advanced settings.
-    m_advancedSettingsContainerWidget = new QWidget{containerWidget};
-    auto advancedSettingsLayout = new QVBoxLayout{m_advancedSettingsContainerWidget};
-    advancedSettingsLayout->setContentsMargins(0, 0, 0, 0); // No extra margins needed here
+    m_advancedSearchContainerWidget = new QWidget{containerWidget};
+    auto advancedSearchLayout = new QVBoxLayout{m_advancedSearchContainerWidget};
+    advancedSearchLayout->setContentsMargins(0, 0, 0, 0); // No extra margins needed here
 
-    m_advancedSettingsSelector = new AdvancedSettingsSelector{m_searchConfiguration, m_advancedSettingsContainerWidget};
+    m_advancedSettingsSelector = new AdvancedSettingsSelector{m_searchConfiguration, m_advancedSearchContainerWidget};
     connect(m_advancedSettingsSelector, &AdvancedSettingsSelector::configurationChanged, this, [this](const DolphinQuery &query) {
         // Settings are loaded in dolphinquery.h.
         // Save persistent search preferences to disk if desired.
@@ -268,8 +297,44 @@ QWidget *Popup::init()
         // Forward the signal up to Bar so the search updates
         Q_EMIT configurationChanged(query);
     });
-    advancedSettingsLayout->addWidget(m_advancedSettingsSelector);
-    verticalMainLayout->addWidget(m_advancedSettingsContainerWidget);
+
+    // Create a horizontal layout for Deep Search and its help button underneath Advanced Settings
+    auto deepSearchRowLayout = new QHBoxLayout();
+    deepSearchRowLayout->setContentsMargins(0, 0, 0, 0);
+
+    m_deepSearchSelector = new DeepSearchSelector{m_searchConfiguration, m_advancedSearchContainerWidget};
+    connect(m_deepSearchSelector, &DeepSearchSelector::configurationChanged, this, [this](const DolphinQuery &query) {
+        Q_EMIT configurationChanged(query);
+    });
+
+    QString installCmd = getDistributionInstallCommand();
+    auto deepSearchHelpButton = new KContextualHelpButton(
+        xi18nc("@info about deep search requirements",
+               "<para>Deep search utilizes third-party tools such as <application>rga</application> (ripgrep-all), <application>poppler</application>, "
+               "<application>ffmpeg</application>, to inspect archives, documents, and multimedia files.</para>"
+               "<para>To enable Deep Search, ensure they are installed using your package manager:<nl/><nl/>"
+               "<icode>%1</icode></para>"
+               "<para><emphasis>Note:</emphasis> Deep search is significantly slower than regular file search.</para>",
+               installCmd),
+        m_deepSearchSelector,
+        m_advancedSearchContainerWidget);
+
+    advancedSearchLayout->addWidget(m_advancedSettingsSelector);
+    deepSearchRowLayout->addWidget(m_deepSearchSelector);
+    deepSearchRowLayout->addWidget(deepSearchHelpButton);
+    deepSearchRowLayout->addStretch();
+    advancedSearchLayout->addLayout(deepSearchRowLayout);
+    advancedSearchLayout->addStretch();
+    verticalMainLayout->addWidget(m_advancedSearchContainerWidget);
+
+    // Check if rga is installed
+    bool isRgaInstalled = !QStandardPaths::findExecutable(QStringLiteral("rga")).isEmpty();
+
+    if (!isRgaInstalled) {
+        // Grey out the selector or disable interaction
+        m_deepSearchSelector->setEnabled(false);
+        m_deepSearchSelector->setToolTip(i18nc("@info:tooltip", "Deep Search is currently unavailable because ripgrep-all (rga) is not installed."));
+    }
 
     /**
      * Dolphin cannot provide every advanced search workflow, so here at the end we need to push users to more dedicated search tools if what Dolphin provides
@@ -296,9 +361,12 @@ void Popup::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
 
     // Show when filenamesearch is used, hide when Baloo is used.
     const bool isFilenameSearch = (dolphinQuery->searchTool() == SearchTool::Filenamesearch);
-    m_advancedSettingsContainerWidget->setVisible(isFilenameSearch);
+    m_advancedSearchContainerWidget->setVisible(isFilenameSearch);
     if (isFilenameSearch) {
         m_advancedSettingsSelector->updateStateToMatch(dolphinQuery);
+        if (m_deepSearchSelector) {
+            m_deepSearchSelector->updateStateToMatch(dolphinQuery);
+        }
     }
 
     // When we build without Baloo, there is only one search tool available and no UI to switch.

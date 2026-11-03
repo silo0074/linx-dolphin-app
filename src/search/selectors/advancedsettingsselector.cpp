@@ -85,10 +85,6 @@ AdvancedSettingsSelector::AdvancedSettingsSelector(std::shared_ptr<const Dolphin
         DolphinQuery copy = *m_searchConfiguration;
         copy.setMatchWord(checked);
         Q_EMIT configurationChanged(copy);
-
-        if (m_searchConfiguration->matchWord() == checked) {
-            return;
-        }
     });
 
     connect(m_matchCaseCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
@@ -137,9 +133,10 @@ AdvancedSettingsSelector::AdvancedSettingsSelector(std::shared_ptr<const Dolphin
 void AdvancedSettingsSelector::removeRestriction()
 {
     DolphinQuery copy = *m_searchConfiguration;
-    copy.setMatchWord(true);
+    copy.setMatchWord(false);
     copy.setMatchCase(false);
     copy.setIsRegEx(false);
+    copy.setSearchHidden(false);
     copy.setSearchMode(DolphinQuery::SearchMode::And);
     Q_EMIT configurationChanged(copy);
 }

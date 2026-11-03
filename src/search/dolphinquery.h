@@ -278,6 +278,33 @@ public:
         m_searchMode = mode;
     }
 
+    inline bool deepSearchArchives() const
+    {
+        return m_deepSearchArchives;
+    }
+    inline void setDeepSearchArchives(bool deepSearchArchives)
+    {
+        m_deepSearchArchives = deepSearchArchives;
+    }
+
+    inline bool deepSearchDocuments() const
+    {
+        return m_deepSearchDocuments;
+    }
+    inline void setDeepSearchDocuments(bool deepSearchDocuments)
+    {
+        m_deepSearchDocuments = deepSearchDocuments;
+    }
+
+    inline bool deepSearchMultimedia() const
+    {
+        return m_deepSearchMultimedia;
+    }
+    inline void setdeepSearchMultimedia(bool deepSearchMultimedia)
+    {
+        m_deepSearchMultimedia = deepSearchMultimedia;
+    }
+
 private:
 #if HAVE_BALOO
     /** Parses a Baloo::Query to extract its separate components */
@@ -341,6 +368,9 @@ private:
     bool m_matchCase = false;
     bool m_isRegEx = false;
     bool m_searchHidden = false;
+    bool m_deepSearchArchives = false;
+    bool m_deepSearchDocuments = false;
+    bool m_deepSearchMultimedia = false;
     SearchMode m_searchMode = SearchMode::And;
 
     friend DolphinQueryTest;

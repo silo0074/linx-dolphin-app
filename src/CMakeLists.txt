@@ -317,6 +317,7 @@ target_sources(dolphinstatic PRIVATE
     search/dolphinquery.cpp
     search/popup.cpp
     search/selectors/advancedsettingsselector.cpp
+    search/selectors/deepsearchselector.cpp
     search/selectors/dateselector.cpp
     search/selectors/filetypeselector.cpp
     search/selectors/minimumratingselector.cpp
@@ -388,6 +389,7 @@ target_sources(dolphinstatic PRIVATE
     search/dolphinquery.h
     search/popup.h
     search/selectors/advancedsettingsselector.h
+    search/selectors/deepsearchselector.h
     search/selectors/dateselector.h
     search/selectors/filetypeselector.h
     search/selectors/minimumratingselector.h

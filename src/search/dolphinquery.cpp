@@ -112,6 +112,13 @@ Search::DolphinQuery::DolphinQuery(const QUrl &url, const QUrl &backupSearchPath
         m_searchTerm = query.queryItemValue(QStringLiteral("search"), QUrl::FullyDecoded);
         m_searchThrough = query.queryItemValue(QStringLiteral("checkContent")) == QLatin1String("yes") ? SearchThrough::FileContents : SearchThrough::FileNames;
 
+        if (query.hasQueryItem(QStringLiteral("ds"))) {
+            const QString dsValue = query.queryItemValue(QStringLiteral("ds"));
+            m_deepSearchArchives = dsValue.contains(QStringLiteral("arch"));
+            m_deepSearchDocuments = dsValue.contains(QStringLiteral("docs"));
+            m_deepSearchMultimedia = dsValue.contains(QStringLiteral("media"));
+        }
+
         if (query.hasQueryItem(QStringLiteral("matchWord"))) {
             m_matchWord = (query.queryItemValue(QStringLiteral("matchWord")) == QStringLiteral("1"));
         }
@@ -229,6 +236,24 @@ QUrl DolphinQuery::toUrl() const
         qUrlQuery.addQueryItem(QStringLiteral("checkContent"), QStringLiteral("yes"));
     }
 
+    // Deep search query
+    QStringList dsList;
+    if (m_deepSearchArchives) {
+        dsList.append(QStringLiteral("arch"));
+    }
+    if (m_deepSearchDocuments) {
+        dsList.append(QStringLiteral("docs"));
+    }
+    if (m_deepSearchMultimedia) {
+        dsList.append(QStringLiteral("media"));
+    }
+
+    QString dsValue = dsList.join(QStringLiteral(","));
+    if (!dsValue.isEmpty()) {
+        qUrlQuery.addQueryItem(QStringLiteral("ds"), dsValue);
+    }
+
+    // Advanced settings
     if (m_isRegEx) {
         qUrlQuery.addQueryItem(QStringLiteral("syntax"), QStringLiteral("regex"));
     } else {

@@ -8,7 +8,9 @@
 #define CHIP_H
 
 #include "dolphinquery.h"
+#include "selectors/advancedsettingsselector.h"
 #include "selectors/dateselector.h"
+#include "selectors/deepsearchselector.h"
 #include "selectors/filetypeselector.h"
 #include "selectors/minimumratingselector.h"
 #include "selectors/tagsselector.h"
