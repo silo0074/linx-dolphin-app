@@ -282,18 +282,6 @@ QWidget *Popup::init()
 
     m_advancedSettingsSelector = new AdvancedSettingsSelector{m_searchConfiguration, m_advancedSearchContainerWidget};
     connect(m_advancedSettingsSelector, &AdvancedSettingsSelector::configurationChanged, this, [this](const DolphinQuery &query) {
-        // Settings are loaded in dolphinquery.h.
-        // Save persistent search preferences to disk if desired.
-        // Not all options are saved to disk. Some like OR and regex are treated as
-        // session-state rather than permanent global defaults.
-        SearchSettings::setMatchWord(query.matchWord());
-
-        // Rare case usage, most likely user don't want remembered next time.
-        // SearchSettings::setMatchCase(query.matchCase());
-        // SearchSettings::setRegEx(query.isRegEx());
-        // SearchSettings::setSearchMode(query.searchMode() == DolphinQuery::SearchMode::Or ? QStringLiteral("Or") : QStringLiteral("And"));
-        SearchSettings::self()->save();
-
         // Forward the signal up to Bar so the search updates
         Q_EMIT configurationChanged(query);
     });

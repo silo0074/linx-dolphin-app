@@ -39,6 +39,7 @@ private:
     */
     void updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery) override;
     void updateButtonText();
+    void saveMatchWord(bool checked, bool emit);
 
     QCheckBox *m_matchWordCheckBox = nullptr;
     QCheckBox *m_matchCaseCheckBox = nullptr;

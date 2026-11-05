@@ -80,11 +80,7 @@ AdvancedSettingsSelector::AdvancedSettingsSelector(std::shared_ptr<const Dolphin
     setMenu(menu);
 
     connect(m_matchWordCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
-        if (m_searchConfiguration->matchWord() == checked)
-            return;
-        DolphinQuery copy = *m_searchConfiguration;
-        copy.setMatchWord(checked);
-        Q_EMIT configurationChanged(copy);
+        saveMatchWord(checked, true);
     });
 
     connect(m_matchCaseCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
@@ -132,6 +128,10 @@ AdvancedSettingsSelector::AdvancedSettingsSelector(std::shared_ptr<const Dolphin
 
 void AdvancedSettingsSelector::removeRestriction()
 {
+    if (m_searchConfiguration->matchWord()) {
+        saveMatchWord(false, false);
+    }
+
     DolphinQuery copy = *m_searchConfiguration;
     copy.setMatchWord(false);
     copy.setMatchCase(false);
@@ -172,4 +172,29 @@ void AdvancedSettingsSelector::updateButtonText()
 {
     // Display a clean label or summarize active custom states on the button chip
     setText(i18nc("@action:button", "Advanced Settings"));
+}
+
+void AdvancedSettingsSelector::saveMatchWord(bool checked, bool emit)
+{
+    if (m_searchConfiguration->matchWord() == checked) {
+        return;
+    }
+
+    // Settings are loaded in dolphinquery.h.
+    // Save persistent search preferences to disk if desired.
+    // Not all options are saved to disk. Some like OR and regex are treated as
+    // session-state rather than permanent global defaults.
+    SearchSettings::setMatchWord(checked);
+
+    // Rare case usage, most likely user don't want remembered next time.
+    // SearchSettings::setMatchCase(query.matchCase());
+    // SearchSettings::setRegEx(query.isRegEx());
+    // SearchSettings::setSearchMode(query.searchMode() == DolphinQuery::SearchMode::Or ? QStringLiteral("Or") : QStringLiteral("And"));
+    SearchSettings::self()->save();
+
+    if (emit) {
+        DolphinQuery copy = *m_searchConfiguration;
+        copy.setMatchWord(checked);
+        Q_EMIT configurationChanged(copy);
+    }
 }
