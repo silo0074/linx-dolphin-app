@@ -49,7 +49,7 @@ using namespace Search;
 QString Search::filenamesearchUiName()
 {
     // i18n: Localized name for the Filenamesearch search tool for use in user interfaces.
-    return i18n("Simple search");
+    return i18n("Normal search");
 };
 
 QString Search::balooUiName()
@@ -277,23 +277,83 @@ QWidget *Popup::init()
     /// Add UI options for Match Word, Match Case, Regex, and Search Mode (AND/OR).
     // Create a container widget for advanced settings.
     m_advancedSearchContainerWidget = new QWidget{containerWidget};
-    auto advancedSearchLayout = new QVBoxLayout{m_advancedSearchContainerWidget};
-    advancedSearchLayout->setContentsMargins(0, 0, 0, 0); // No extra margins needed here
+    auto advancedSearchMainLayout = new QVBoxLayout{m_advancedSearchContainerWidget};
+    advancedSearchMainLayout->setContentsMargins(0, 0, 0, 0);
 
-    m_advancedSettingsSelector = new AdvancedSettingsSelector{m_searchConfiguration, m_advancedSearchContainerWidget};
-    connect(m_advancedSettingsSelector, &AdvancedSettingsSelector::configurationChanged, this, [this](const DolphinQuery &query) {
-        // Forward the signal up to Bar so the search updates
-        Q_EMIT configurationChanged(query);
-    });
+    // Horizontal line before the section
+    auto lineBefore = new QFrame(m_advancedSearchContainerWidget);
+    lineBefore->setFrameShape(QFrame::HLine);
+    lineBefore->setFrameShadow(QFrame::Sunken);
+    advancedSearchMainLayout->addWidget(lineBefore);
 
-    // Create a horizontal layout for Deep Search and its help button underneath Advanced Settings
-    auto deepSearchRowLayout = new QHBoxLayout();
-    deepSearchRowLayout->setContentsMargins(0, 0, 0, 0);
+    // Row layout for side-by-side columns
+    auto columnsLayout = new QHBoxLayout();
+    columnsLayout->setContentsMargins(0, 0, 0, 0);
 
-    m_deepSearchSelector = new DeepSearchSelector{m_searchConfiguration, m_advancedSearchContainerWidget};
-    connect(m_deepSearchSelector, &DeepSearchSelector::configurationChanged, this, [this](const DolphinQuery &query) {
-        Q_EMIT configurationChanged(query);
-    });
+    // --- Column 1: Search Settings ---
+    auto col1Layout = new QVBoxLayout();
+    col1Layout->setContentsMargins(0, 0, 0, 0);
+
+    auto searchSettingsHeader = new QLabel(i18nc("@label:group", "Search Settings"), m_advancedSearchContainerWidget);
+    QFont boldFont = searchSettingsHeader->font();
+    boldFont.setBold(true);
+    searchSettingsHeader->setFont(boldFont);
+    col1Layout->addWidget(searchSettingsHeader);
+
+    // Match word
+    m_matchWordCheckBox = new QCheckBox(i18nc("@option:check", "Match whole word"), m_advancedSearchContainerWidget);
+    m_matchWordCheckBox->setToolTip(
+        i18nc("@info:tooltip", "Matches complete words only. \nExample: Searching for 'car' will match 'car' but ignore 'carpet'."));
+    col1Layout->addWidget(m_matchWordCheckBox);
+
+    // Match case
+    m_matchCaseCheckBox = new QCheckBox(i18nc("@option:check", "Match case"), m_advancedSearchContainerWidget);
+    m_matchCaseCheckBox->setToolTip(
+        i18nc("@info:tooltip",
+              "Distinguishes between uppercase and lowercase letters. \nExample: Searching for 'Alice' will find 'Alice' but ignore 'alice'."));
+    col1Layout->addWidget(m_matchCaseCheckBox);
+
+    // Regex
+    m_regExCheckBox = new QCheckBox(i18nc("@option:check", "Regular expression"), m_advancedSearchContainerWidget);
+    m_regExCheckBox->setToolTip(i18nc("@info:tooltip",
+                                      "Treats search terms as advanced pattern rules.\n\n"
+                                      "Use Case Example (Finding family photos as .jpg or .jpeg):\n"
+                                      "Search for: jpe?g\n"
+                                      "• 'e?' makes the 'e' optional, so it matches both 'jpg' and 'jpeg'."));
+    col1Layout->addWidget(m_regExCheckBox);
+
+    // Search hidden files/folders
+    m_searchHiddenCheckBox = new QCheckBox(i18nc("@option:check", "Search hidden"), m_advancedSearchContainerWidget);
+    m_searchHiddenCheckBox->setToolTip(i18nc("@info:tooltip", "Search in hidden files and folders."));
+    col1Layout->addWidget(m_searchHiddenCheckBox);
+
+    // AND and OR radio buttons
+    m_andSearchRadioButton = new QRadioButton(i18nc("@option:radio", "AND"), m_advancedSearchContainerWidget);
+    m_andSearchRadioButton->setToolTip(i18nc("@info:tooltip", "All search terms must be present in the file."));
+    m_orSearchRadioButton = new QRadioButton(i18nc("@option:radio", "OR"), m_advancedSearchContainerWidget);
+    m_orSearchRadioButton->setToolTip(i18nc("@info:tooltip", "At least one search term must be present."));
+
+    auto modeLabel = new QLabel(i18nc("@label:group", "Mode:"), m_advancedSearchContainerWidget);
+    auto modeLayout = new QHBoxLayout();
+    modeLayout->addWidget(modeLabel);
+    modeLayout->addWidget(m_andSearchRadioButton);
+    modeLayout->addWidget(m_orSearchRadioButton);
+    col1Layout->addLayout(modeLayout);
+
+    columnsLayout->addLayout(col1Layout);
+
+    // --- Vertical Separator Line ---
+    auto verticalLine = new QFrame(m_advancedSearchContainerWidget);
+    verticalLine->setFrameShape(QFrame::VLine);
+    verticalLine->setFrameShadow(QFrame::Sunken);
+    columnsLayout->addWidget(verticalLine);
+
+    // --- Column 2: Deep Search ---
+    auto col2Layout = new QVBoxLayout();
+    col2Layout->setContentsMargins(0, 0, 0, 0);
+
+    auto deepSearchHeader = new QLabel(i18nc("@label:group", "Deep Search"), m_advancedSearchContainerWidget);
+    deepSearchHeader->setFont(boldFont);
 
     QString installCmd = getDistributionInstallCommand();
     auto deepSearchHelpButton = new KContextualHelpButton(
@@ -304,25 +364,141 @@ QWidget *Popup::init()
                "<icode>%1</icode></para>"
                "<para><emphasis>Note:</emphasis> Deep search is significantly slower than regular file search.</para>",
                installCmd),
-        m_deepSearchSelector,
+        deepSearchHeader,
         m_advancedSearchContainerWidget);
 
-    advancedSearchLayout->addWidget(m_advancedSettingsSelector);
-    deepSearchRowLayout->addWidget(m_deepSearchSelector);
-    deepSearchRowLayout->addWidget(deepSearchHelpButton);
-    deepSearchRowLayout->addStretch();
-    advancedSearchLayout->addLayout(deepSearchRowLayout);
-    advancedSearchLayout->addStretch();
+    auto deepSearchHeaderLayout = new QHBoxLayout();
+    deepSearchHeaderLayout->addWidget(deepSearchHeader);
+    deepSearchHeaderLayout->addWidget(deepSearchHelpButton);
+    deepSearchHeaderLayout->addStretch();
+    col2Layout->addLayout(deepSearchHeaderLayout);
+
+    // Create a container widget for the checkboxes so we can disable them all at once
+    m_deepSearchContainer = new QWidget(m_advancedSearchContainerWidget);
+    auto deepSearchCheckboxesLayout = new QVBoxLayout(m_deepSearchContainer);
+    deepSearchCheckboxesLayout->setContentsMargins(0, 0, 0, 0);
+
+    // Checkboxes for Deep Search categories
+    m_archivesCheckBox = new QCheckBox(i18nc("@option:check", "Archives"), m_deepSearchContainer);
+    m_archivesCheckBox->setToolTip(i18nc("@info:tooltip", "Search inside archive files (e.g., zip, tar, gz)."));
+    deepSearchCheckboxesLayout->addWidget(m_archivesCheckBox);
+
+    m_documentsCheckBox = new QCheckBox(i18nc("@option:check", "Documents"), m_deepSearchContainer);
+    m_documentsCheckBox->setToolTip(i18nc("@info:tooltip", "Search inside document files (e.g., pdf, docx)."));
+    deepSearchCheckboxesLayout->addWidget(m_documentsCheckBox);
+
+    m_multimediaCheckBox = new QCheckBox(i18nc("@option:check", "Multimedia"), m_deepSearchContainer);
+    m_multimediaCheckBox->setToolTip(i18nc("@info:tooltip", "Search inside multimedia files (e.g., subtitles, metadata)."));
+    deepSearchCheckboxesLayout->addWidget(m_multimediaCheckBox);
+
+    col2Layout->addWidget(m_deepSearchContainer);
+    col2Layout->addStretch(); // Push checkboxes to top of column
+    columnsLayout->addLayout(col2Layout);
+    advancedSearchMainLayout->addLayout(columnsLayout);
+
+    // Check if rga is installed and disable the container if missing
+    bool isRgaInstalled = !QStandardPaths::findExecutable(QStringLiteral("rga")).isEmpty();
+    if (!isRgaInstalled) {
+        m_deepSearchContainer->setEnabled(false);
+        const QString tooltipText = i18nc("@info:tooltip", "Deep Search is currently unavailable because ripgrep-all (rga) is not installed.");
+        m_deepSearchContainer->setToolTip(tooltipText);
+        deepSearchHeader->setToolTip(tooltipText);
+    }
+
+    // Horizontal line after the section
+    auto lineAfter = new QFrame(m_advancedSearchContainerWidget);
+    lineAfter->setFrameShape(QFrame::HLine);
+    lineAfter->setFrameShadow(QFrame::Sunken);
+    advancedSearchMainLayout->addWidget(lineAfter);
+
     verticalMainLayout->addWidget(m_advancedSearchContainerWidget);
 
-    // Check if rga is installed
-    bool isRgaInstalled = !QStandardPaths::findExecutable(QStringLiteral("rga")).isEmpty();
+    // Connections for advanced settings checkboxes/radios
+    connect(m_matchWordCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
+        if (m_searchConfiguration->matchWord() == checked)
+            return;
 
-    if (!isRgaInstalled) {
-        // Grey out the selector or disable interaction
-        m_deepSearchSelector->setEnabled(false);
-        m_deepSearchSelector->setToolTip(i18nc("@info:tooltip", "Deep Search is currently unavailable because ripgrep-all (rga) is not installed."));
-    }
+        // Settings are loaded in dolphinquery.h.
+        // Save persistent search preferences to disk if desired.
+        // Not all options are saved to disk. Some like OR and regex are treated as
+        // session-state rather than permanent global defaults.
+        SearchSettings::setMatchWord(checked);
+
+        // Rare case usage, most likely user don't want remembered next time.
+        // SearchSettings::setMatchCase(query.matchCase());
+        // SearchSettings::setRegEx(query.isRegEx());
+        // SearchSettings::setSearchMode(query.searchMode() == DolphinQuery::SearchMode::Or ? QStringLiteral("Or") : QStringLiteral("And"));
+        SearchSettings::self()->save();
+
+        DolphinQuery copy = *m_searchConfiguration;
+        copy.setMatchWord(checked);
+        Q_EMIT configurationChanged(copy);
+    });
+
+    connect(m_matchCaseCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
+        if (m_searchConfiguration->matchCase() == checked)
+            return;
+        DolphinQuery copy = *m_searchConfiguration;
+        copy.setMatchCase(checked);
+        Q_EMIT configurationChanged(copy);
+    });
+
+    connect(m_regExCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
+        if (m_searchConfiguration->isRegEx() == checked)
+            return;
+        DolphinQuery copy = *m_searchConfiguration;
+        copy.setIsRegEx(checked);
+        Q_EMIT configurationChanged(copy);
+    });
+
+    connect(m_searchHiddenCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
+        if (m_searchConfiguration->isSearchHidden() == checked)
+            return;
+        DolphinQuery copy = *m_searchConfiguration;
+        copy.setSearchHidden(checked);
+        Q_EMIT configurationChanged(copy);
+    });
+
+    connect(m_andSearchRadioButton, &QRadioButton::clicked, this, [this]() {
+        if (m_searchConfiguration->searchMode() == DolphinQuery::SearchMode::And)
+            return;
+        DolphinQuery copy = *m_searchConfiguration;
+        copy.setSearchMode(DolphinQuery::SearchMode::And);
+        Q_EMIT configurationChanged(copy);
+    });
+
+    connect(m_orSearchRadioButton, &QRadioButton::clicked, this, [this]() {
+        if (m_searchConfiguration->searchMode() == DolphinQuery::SearchMode::Or)
+            return;
+        DolphinQuery copy = *m_searchConfiguration;
+        copy.setSearchMode(DolphinQuery::SearchMode::Or);
+        Q_EMIT configurationChanged(copy);
+    });
+
+    // Connections for Deep Search
+    connect(m_archivesCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
+        if (m_searchConfiguration->deepSearchArchives() == checked)
+            return;
+        DolphinQuery copy = *m_searchConfiguration;
+        copy.setDeepSearchArchives(checked);
+        Q_EMIT configurationChanged(copy);
+    });
+
+    connect(m_documentsCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
+        if (m_searchConfiguration->deepSearchDocuments() == checked)
+            return;
+        DolphinQuery copy = *m_searchConfiguration;
+        copy.setDeepSearchDocuments(checked);
+        Q_EMIT configurationChanged(copy);
+    });
+
+    connect(m_multimediaCheckBox, &QCheckBox::toggled, this, [this](bool checked) {
+        if (m_searchConfiguration->deepSearchMultimedia() == checked)
+            return;
+        DolphinQuery copy = *m_searchConfiguration;
+        copy.setdeepSearchMultimedia(checked);
+        Q_EMIT configurationChanged(copy);
+    });
 
     /**
      * Dolphin cannot provide every advanced search workflow, so here at the end we need to push users to more dedicated search tools if what Dolphin provides
@@ -351,10 +527,32 @@ void Popup::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
     const bool isFilenameSearch = (dolphinQuery->searchTool() == SearchTool::Filenamesearch);
     m_advancedSearchContainerWidget->setVisible(isFilenameSearch);
     if (isFilenameSearch) {
-        m_advancedSettingsSelector->updateStateToMatch(dolphinQuery);
-        if (m_deepSearchSelector) {
-            m_deepSearchSelector->updateStateToMatch(dolphinQuery);
-        }
+        const QSignalBlocker b1(m_matchWordCheckBox);
+        const QSignalBlocker b2(m_matchCaseCheckBox);
+        const QSignalBlocker b3(m_regExCheckBox);
+        const QSignalBlocker b4(m_searchHiddenCheckBox);
+        const QSignalBlocker b5(m_andSearchRadioButton);
+        const QSignalBlocker b6(m_orSearchRadioButton);
+        // Update Deep Search checkboxes state
+        const QSignalBlocker b7(m_archivesCheckBox);
+        const QSignalBlocker b8(m_documentsCheckBox);
+        const QSignalBlocker b9(m_multimediaCheckBox);
+
+        m_archivesCheckBox->setChecked(dolphinQuery->deepSearchArchives());
+        m_documentsCheckBox->setChecked(dolphinQuery->deepSearchDocuments());
+        m_multimediaCheckBox->setChecked(dolphinQuery->deepSearchMultimedia());
+
+        m_matchWordCheckBox->setChecked(dolphinQuery->matchWord());
+        m_matchCaseCheckBox->setChecked(dolphinQuery->matchCase());
+        m_regExCheckBox->setChecked(dolphinQuery->isRegEx());
+        m_searchHiddenCheckBox->setChecked(dolphinQuery->isSearchHidden());
+        m_andSearchRadioButton->setChecked(dolphinQuery->searchMode() == DolphinQuery::SearchMode::And);
+        m_orSearchRadioButton->setChecked(dolphinQuery->searchMode() == DolphinQuery::SearchMode::Or);
+
+        const bool isRegEx = dolphinQuery->isRegEx();
+        m_matchWordCheckBox->setEnabled(!isRegEx);
+        m_andSearchRadioButton->setEnabled(!isRegEx);
+        m_orSearchRadioButton->setEnabled(!isRegEx);
     }
 
     // When we build without Baloo, there is only one search tool available and no UI to switch.
@@ -415,6 +613,11 @@ void Popup::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
     const bool shouldShowSelectors = m_balooRadioButton->isChecked();
     if (m_selectorsLayoutWidget->isVisible() != shouldShowSelectors) {
         m_selectorsLayoutWidget->setVisible(m_balooRadioButton->isChecked());
+
+        // Force immediate layout calculation so hidden child selectors
+        // compute correct size hints on their very first appearance.
+        m_selectorsLayoutWidget->adjustSize();
+
         const int columnWidth = std::max(
             {m_typeSelector->sizeHint().width(), m_dateSelector->sizeHint().width(), m_ratingSelector->sizeHint().width(), m_tagsSelector->sizeHint().width()});
         static_cast<QGridLayout *>(m_selectorsLayoutWidget->layout())->setColumnMinimumWidth(0, columnWidth);

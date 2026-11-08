@@ -24,12 +24,10 @@ class QVBoxLayout;
 
 namespace Search
 {
-class AdvancedSettingsSelector;
 class BarSecondRowFlowLayout;
 template<class Selector>
 class Chip;
 class DateSelector;
-class DeepSearchSelector;
 class FileTypeSelector;
 class MinimumRatingSelector;
 class Popup;
@@ -218,9 +216,6 @@ private:
     QToolButton *m_searchHiddenChip = nullptr;
     QToolButton *m_andChip = nullptr;
     QToolButton *m_orChip = nullptr;
-
-    Chip<AdvancedSettingsSelector> *m_advancedSettingsSelectorChip = nullptr;
-    Chip<DeepSearchSelector> *m_deepSearchSelectorChip = nullptr;
 
     /// Starts a new search when the user has finished typing the search term.
     QTimer *m_startSearchTimer = nullptr;

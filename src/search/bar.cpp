@@ -13,7 +13,6 @@
 #include "dolphin_searchsettings.h"
 #include "dolphinplacesmodelsingleton.h"
 #include "popup.h"
-#include "widgetmenu.h"
 
 #include "config-dolphin.h"
 #include <KLocalizedString>
@@ -242,8 +241,6 @@ void Bar::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
             : xi18nc("@info:tooltip", "Search all indexed locations.<nl/><nl/>Configure which locations are indexed in <interface>System Settings|Workspace|Search</interface>."));
     // clang-format on
 
-    const bool isFilenameSearch = (dolphinQuery->searchTool() == SearchTool::Filenamesearch);
-
     auto updateChip = [this, &dolphinQuery]<typename Selector>(bool shouldExist, Chip<Selector> *chip) -> Chip<Selector> * {
         if (shouldExist) {
             if (!chip) {
@@ -263,18 +260,6 @@ void Bar::updateState(const std::shared_ptr<const DolphinQuery> &dolphinQuery)
         }
         return nullptr;
     };
-
-    // Advanced settings chip
-    const bool hasAdvancedSettingsConfigured = dolphinQuery->matchWord() || dolphinQuery->matchCase() || dolphinQuery->isRegEx()
-        || dolphinQuery->isSearchHidden() || dolphinQuery->searchMode() == DolphinQuery::SearchMode::Or;
-
-    m_advancedSettingsSelectorChip =
-        updateChip.template operator()<AdvancedSettingsSelector>(isFilenameSearch && hasAdvancedSettingsConfigured, m_advancedSettingsSelectorChip);
-
-    // Deep Search Chip (always displayed on the far right when in Filenamesearch mode and deep search options are configured)
-    const bool hasDeepSearchConfigured = dolphinQuery->deepSearchArchives() || dolphinQuery->deepSearchDocuments() || dolphinQuery->deepSearchMultimedia();
-
-    m_deepSearchSelectorChip = updateChip.template operator()<DeepSearchSelector>(isFilenameSearch && hasDeepSearchConfigured, m_deepSearchSelectorChip);
 
     // Baloo chips
     m_fileTypeSelectorChip = updateChip.template operator()<FileTypeSelector>(dolphinQuery->searchTool() != SearchTool::Filenamesearch

@@ -24,7 +24,6 @@ class QToolButton;
 
 namespace Search
 {
-class AdvancedSettingsSelector;
 class DeepSearchSelector;
 class DateSelector;
 class FileTypeSelector;
@@ -81,21 +80,29 @@ private:
     QRadioButton *m_searchInFileNamesRadioButton = nullptr;
     QRadioButton *m_searchInFileContentsRadioButton = nullptr;
     QRadioButton *m_filenamesearchRadioButton = nullptr;
+
+    /** Search settings. */
     QWidget *m_advancedSearchContainerWidget = nullptr;
     QCheckBox *m_matchWordCheckBox = nullptr;
     QCheckBox *m_matchCaseCheckBox = nullptr;
     QCheckBox *m_regExCheckBox = nullptr;
+    QCheckBox *m_searchHiddenCheckBox = nullptr;
     QRadioButton *m_andSearchRadioButton = nullptr;
     QRadioButton *m_orSearchRadioButton = nullptr;
+
+    /** Allows selecting which file types to be searched by external search tools. */
+    QCheckBox *m_archivesCheckBox = nullptr;
+    QCheckBox *m_documentsCheckBox = nullptr;
+    QCheckBox *m_multimediaCheckBox = nullptr;
+    /** Container for Deep Search checkboxes to manage their enabled state. */
+    QWidget *m_deepSearchContainer = nullptr;
+
     QButtonGroup *m_searchModeButtonGroup = nullptr;
     KContextualHelpButton *m_filenamesearchContextualHelpButton = nullptr;
     QRadioButton *m_balooRadioButton = nullptr;
     KContextualHelpButton *m_balooContextualHelpButton = nullptr;
     /** A container widget for easy showing/hiding of all selectors. */
     QWidget *m_selectorsLayoutWidget = nullptr;
-    AdvancedSettingsSelector *m_advancedSettingsSelector = nullptr;
-    /** Allows selecting which file types to be searched by external search tools. */
-    DeepSearchSelector *m_deepSearchSelector = nullptr;
     /** Allows to set the file type each search result is expected to have. */
     FileTypeSelector *m_typeSelector = nullptr;
     /** Allows to set a date since when each search result needs to have been modified. */
