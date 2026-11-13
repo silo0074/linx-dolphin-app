@@ -221,7 +221,27 @@ void KFileItemModelRolesUpdater::setPreviewsShown(bool show)
 
     m_previewShown = show;
     if (!show) {
-        m_clearPreviews = true;
+        // Kill any ongoing preview generation immediately to prevent thumbnail flash when
+        // view mode has previews off and previous view on.
+        killPreviewJob();
+        killHoverSequencePreviewJob();
+
+        // Immediately clear preview pixmaps from all items in the model
+        SmallHash clearData;
+        clearData.insert("iconPixmap", QPixmap());
+        clearData.insert("hoverSequencePixmaps", QVariant::fromValue(QVector<QPixmap>()));
+
+        const int count = m_model->count();
+        for (int index = 0; index < count; ++index) {
+            const auto data = m_model->data(index);
+            if (data.contains("iconPixmap") || data.contains("hoverSequencePixmaps")) {
+                setModelData(index, clearData);
+            }
+        }
+
+        m_finishedItems.clear();
+        m_state = Idle;
+        return;
     }
 
     updateAllPreviews();

@@ -33,10 +33,40 @@
             <default>-1</default>
         </entry>
 
+        <entry name="IconsZoomLevel" type="Int">
+            <default>-1</default>
+        </entry>
+        <entry name="CompactZoomLevel" type="Int">
+            <default>-1</default>
+        </entry>
+        <entry name="DetailsZoomLevel" type="Int">
+            <default>-1</default>
+        </entry>
+        <entry name="ColumnsZoomLevel" type="Int">
+            <default>-1</default>
+        </entry>
+
         <entry name="PreviewsShown" type="Bool" >
             <label context="@label">Previews shown</label>
             <whatsthis context="@info:whatsthis">When this option is enabled, a preview of the file content is shown as an icon.</whatsthis>
             <default>true</default>
+        </entry>
+
+        <entry name="IconsPreviewsShown" type="Bool">
+            <label context="@label">Show previews in Icons view</label>
+            <default>true</default>
+        </entry>
+        <entry name="CompactPreviewsShown" type="Bool">
+            <label context="@label">Show previews in Compact view</label>
+            <default>false</default>
+        </entry>
+        <entry name="DetailsPreviewsShown" type="Bool">
+            <label context="@label">Show previews in Details view</label>
+            <default>false</default>
+        </entry>
+        <entry name="ColumnsPreviewsShown" type="Bool">
+            <label context="@label">Show previews in Columns view</label>
+            <default>false</default>
         </entry>
 
         <entry name="GroupedSorting" type="Bool" >

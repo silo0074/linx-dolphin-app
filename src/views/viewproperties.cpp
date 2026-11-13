@@ -288,8 +288,14 @@ bool ViewProperties::isDefaults() const
     });
     // clang-format off
     return m_node->viewMode() == defaultProps->viewMode()
-        && m_node->zoomLevel() == defaultProps->zoomLevel()
-        && m_node->previewsShown() == defaultProps->previewsShown()
+        && m_node->iconsZoomLevel() == defaultProps->iconsZoomLevel()
+        && m_node->compactZoomLevel() == defaultProps->compactZoomLevel()
+        && m_node->detailsZoomLevel() == defaultProps->detailsZoomLevel()
+        && m_node->columnsZoomLevel() == defaultProps->columnsZoomLevel()
+        && m_node->iconsPreviewsShown() == defaultProps->iconsPreviewsShown()
+        && m_node->compactPreviewsShown() == defaultProps->compactPreviewsShown()
+        && m_node->detailsPreviewsShown() == defaultProps->detailsPreviewsShown()
+        && m_node->columnsPreviewsShown() == defaultProps->columnsPreviewsShown()
         && m_node->hiddenFilesShown() == defaultProps->hiddenFilesShown()
         && m_node->groupedSorting() == defaultProps->groupedSorting()
         && m_node->groupRole() == defaultProps->groupRole()
@@ -483,15 +489,44 @@ ViewProperties::~ViewProperties()
 
 void ViewProperties::setZoomLevel(int zoomLevel)
 {
-    if (m_node->zoomLevel() != zoomLevel) {
-        m_node->setZoomLevel(zoomLevel);
+    if (this->zoomLevel() != zoomLevel) {
+        switch (viewMode()) {
+        case DolphinView::IconsView:
+            m_node->setIconsZoomLevel(zoomLevel);
+            qInfo() << "ViewProperties::setZoomLevel: set IconsView zoom:" << zoomLevel;
+            break;
+        case DolphinView::CompactView:
+            m_node->setCompactZoomLevel(zoomLevel);
+            qInfo() << "ViewProperties::setZoomLevel: set CompactView zoom:" << zoomLevel;
+            break;
+        case DolphinView::DetailsView:
+            m_node->setDetailsZoomLevel(zoomLevel);
+            qInfo() << "ViewProperties::setZoomLevel: set DetailsView zoom:" << zoomLevel;
+            break;
+        case DolphinView::ColumnsView:
+            m_node->setColumnsZoomLevel(zoomLevel);
+            break;
+        }
         update();
     }
 }
 
 int ViewProperties::zoomLevel() const
 {
-    return m_node->zoomLevel();
+    switch (viewMode()) {
+    case DolphinView::IconsView:
+        qInfo() << "ViewProperties::zoomLevel: get IconsView zoom:" << m_node->iconsZoomLevel();
+        return m_node->iconsZoomLevel();
+    case DolphinView::CompactView:
+        return m_node->compactZoomLevel();
+    case DolphinView::DetailsView:
+        qInfo() << "ViewProperties::zoomLevel: get DetailsView zoom:" << m_node->detailsZoomLevel();
+        return m_node->detailsZoomLevel();
+    case DolphinView::ColumnsView:
+        return m_node->columnsZoomLevel();
+    }
+    qInfo() << "ViewProperties::zoomLevel: return -1";
+    return -1;
 }
 
 void ViewProperties::setViewMode(DolphinView::Mode mode)
@@ -510,15 +545,38 @@ DolphinView::Mode ViewProperties::viewMode() const
 
 void ViewProperties::setPreviewsShown(bool show)
 {
-    if (m_node->previewsShown() != show) {
-        m_node->setPreviewsShown(show);
+    if (previewsShown() != show) {
+        switch (viewMode()) {
+        case DolphinView::IconsView:
+            m_node->setIconsPreviewsShown(show);
+            break;
+        case DolphinView::CompactView:
+            m_node->setCompactPreviewsShown(show);
+            break;
+        case DolphinView::DetailsView:
+            m_node->setDetailsPreviewsShown(show);
+            break;
+        case DolphinView::ColumnsView:
+            m_node->setColumnsPreviewsShown(show);
+            break;
+        }
         update();
     }
 }
 
 bool ViewProperties::previewsShown() const
 {
-    return m_node->previewsShown();
+    switch (viewMode()) {
+    case DolphinView::IconsView:
+        return m_node->iconsPreviewsShown();
+    case DolphinView::CompactView:
+        return m_node->compactPreviewsShown();
+    case DolphinView::DetailsView:
+        return m_node->detailsPreviewsShown();
+    case DolphinView::ColumnsView:
+        return m_node->columnsPreviewsShown();
+    }
+    return false;
 }
 
 void ViewProperties::setHiddenFilesShown(bool show)
@@ -725,8 +783,16 @@ QList<int> ViewProperties::headerColumnWidths() const
 void ViewProperties::setDirProperties(const ViewProperties &props)
 {
     setViewMode(props.viewMode());
-    setZoomLevel(props.zoomLevel());
-    setPreviewsShown(props.previewsShown());
+    // Set zoom lever for each view
+    m_node->setIconsZoomLevel(props.m_node->iconsZoomLevel());
+    m_node->setCompactZoomLevel(props.m_node->compactZoomLevel());
+    m_node->setDetailsZoomLevel(props.m_node->detailsZoomLevel());
+    m_node->setColumnsZoomLevel(props.m_node->columnsZoomLevel());
+    // Set preview option for each view
+    m_node->setIconsPreviewsShown(props.m_node->iconsPreviewsShown());
+    m_node->setCompactPreviewsShown(props.m_node->compactPreviewsShown());
+    m_node->setDetailsPreviewsShown(props.m_node->detailsPreviewsShown());
+    m_node->setColumnsPreviewsShown(props.m_node->columnsPreviewsShown());
     setHiddenFilesShown(props.hiddenFilesShown());
     setGroupedSorting(props.groupedSorting());
     setSortRole(props.sortRole());

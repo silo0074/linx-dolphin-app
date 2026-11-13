@@ -73,7 +73,6 @@
 #if KIO_VERSION < QT_VERSION_CHECK(6, 31, 0)
 #include <QFile>
 #endif
-#include "dolphindebug.h"
 #include <QGraphicsOpacityEffect>
 #include <QGraphicsSceneDragDropEvent>
 #include <QLabel>
@@ -392,15 +391,15 @@ void DolphinView::setPreviewsShown(bool show)
     ViewProperties props(viewPropertiesUrl());
     props.setPreviewsShown(show);
 
-    const int oldZoomLevel = m_view->zoomLevel();
+    const int currentZoom = zoomLevel(); // Capture current zoom before changing previews
     m_view->setPreviewsShown(show);
-    updateDefaultZoomLevel();
-    Q_EMIT previewsShownChanged(show);
 
-    const int newZoomLevel = m_view->zoomLevel();
-    if (newZoomLevel != oldZoomLevel) {
-        Q_EMIT zoomLevelChanged(newZoomLevel, oldZoomLevel);
+    // Ensure zoom level remains locked to what the user set for this view mode
+    if (currentZoom >= 0) {
+        m_view->setZoomLevel(currentZoom);
     }
+
+    Q_EMIT previewsShownChanged(show);
     Q_EMIT viewSettingsChanged(props.isDefaults());
 }
 
@@ -2611,6 +2610,22 @@ void DolphinView::applyViewProperties(const ViewProperties &props)
         // draw is not taken.
         mode = m_canDisplayColumns ? ColumnsView : IconsView;
     }
+
+    // Apply preview settings FIRST before mode changes or item loads trigger
+    const bool previewsShown = props.previewsShown();
+    const bool oldPreviewsShown = m_view->previewsShown();
+    m_view->setPreviewsShown(previewsShown);
+
+    if (previewsShown != oldPreviewsShown) {
+        const int oldZoomLevel = zoomLevel();
+        updateDefaultZoomLevel();
+        Q_EMIT previewsShownChanged(previewsShown);
+
+        if (oldZoomLevel != zoomLevel()) {
+            zoomLevelChangeFrom = oldZoomLevel;
+        }
+    }
+
     if (m_mode != mode) {
         const Mode previousMode = m_mode;
         m_mode = mode;
@@ -2679,20 +2694,6 @@ void DolphinView::applyViewProperties(const ViewProperties &props)
         m_visibleRoles = visibleRoles;
         m_view->setVisibleRoles(visibleRoles);
         Q_EMIT visibleRolesChanged(m_visibleRoles, previousVisibleRoles);
-    }
-
-    const bool previewsShown = props.previewsShown();
-    if (previewsShown != m_view->previewsShown()) {
-        const int oldZoomLevel = zoomLevel();
-
-        m_view->setPreviewsShown(previewsShown);
-        updateDefaultZoomLevel();
-        Q_EMIT previewsShownChanged(previewsShown);
-
-        // Changing the preview-state might result in a changed zoom-level
-        if (oldZoomLevel != zoomLevel()) {
-            zoomLevelChangeFrom = oldZoomLevel;
-        }
     }
 
     // Only check for folder zoom changes if we're using local view props
