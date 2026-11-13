@@ -32,7 +32,8 @@
 #include <views/viewproperties.h>
 
 ViewPropertiesDialog::ViewPropertiesDialog(DolphinView *dolphinView)
-    : QDialog(dolphinView)
+    // Not to the view, which a switch to or from the columns view destroys during exec().
+    : QDialog(dolphinView->window())
     , m_isDirty(false)
     , m_dolphinView(dolphinView)
     , m_viewProps(nullptr)
@@ -67,6 +68,7 @@ ViewPropertiesDialog::ViewPropertiesDialog(DolphinView *dolphinView)
     m_viewMode->addItem(QIcon::fromTheme(QStringLiteral("view-list-icons")), i18nc("@item:inlistbox", "Icons"), DolphinView::IconsView);
     m_viewMode->addItem(QIcon::fromTheme(QStringLiteral("view-list-details")), i18nc("@item:inlistbox", "Compact"), DolphinView::CompactView);
     m_viewMode->addItem(QIcon::fromTheme(QStringLiteral("view-list-tree")), i18nc("@item:inlistbox", "Details"), DolphinView::DetailsView);
+    m_viewMode->addItem(QIcon::fromTheme(QStringLiteral("view-file-columns")), i18nc("@item:inlistbox", "Columns"), DolphinView::ColumnsView);
 
     m_sortOrder = new QComboBox();
     m_sortOrder->addItem(i18nc("@item:inlistbox Sort", "Ascending"));
@@ -213,6 +215,11 @@ ViewPropertiesDialog::~ViewPropertiesDialog()
     m_viewProps = nullptr;
 }
 
+void ViewPropertiesDialog::setView(DolphinView *dolphinView)
+{
+    m_dolphinView = dolphinView;
+}
+
 void ViewPropertiesDialog::accept()
 {
     applyViewProperties();
@@ -318,6 +325,11 @@ void ViewPropertiesDialog::applyViewProperties()
         m_viewProps->setVisibleRoles(visibleRoles);
     }
 
+    // A switch to or from the columns view has destroyed the view.
+    if (!m_dolphinView) {
+        return;
+    }
+
     const bool applyToSubFolders = m_applyToSubFolders && m_applyToSubFolders->isChecked();
     if (applyToSubFolders) {
         const QString text(i18nc("@info", "The view properties of all sub-folders will be changed. Do you want to continue?"));
@@ -325,7 +337,7 @@ void ViewPropertiesDialog::applyViewProperties()
             return;
         }
 
-        ViewPropsProgressInfo *info = new ViewPropsProgressInfo(m_dolphinView, m_dolphinView->url(), *m_viewProps);
+        ViewPropsProgressInfo *info = new ViewPropsProgressInfo(m_dolphinView->window(), m_dolphinView->url(), *m_viewProps);
         info->setAttribute(Qt::WA_DeleteOnClose);
         info->setWindowModality(Qt::NonModal);
         info->show();
@@ -358,7 +370,6 @@ void ViewPropertiesDialog::applyViewProperties()
         settings->save();
     }
 
-    m_dolphinView->setViewMode(m_viewProps->viewMode());
     m_dolphinView->setSortRole(m_viewProps->sortRole());
     m_dolphinView->setSortOrder(m_viewProps->sortOrder());
     m_dolphinView->setSortFoldersFirst(m_viewProps->sortFoldersFirst());
@@ -371,6 +382,9 @@ void ViewPropertiesDialog::applyViewProperties()
     m_viewProps->save();
 
     markAsDirty(false);
+
+    // Last, and through the container, which may replace m_dolphinView.
+    Q_EMIT viewModeChangeRequested(m_viewProps->viewMode());
 }
 
 void ViewPropertiesDialog::loadSettings()
@@ -385,6 +399,9 @@ void ViewPropertiesDialog::loadSettings()
         break;
     case DolphinView::DetailsView:
         m_viewMode->setCurrentIndex(2);
+        break;
+    case DolphinView::ColumnsView:
+        m_viewMode->setCurrentIndex(3);
         break;
     default:
         break;
