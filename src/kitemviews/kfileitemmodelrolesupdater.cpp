@@ -42,6 +42,13 @@
 #include <QTimer>
 #include <chrono>
 
+#include <KFileMetaData/ExtractionResult>
+#include <KFileMetaData/ExtractorCollection>
+#include <KFileMetaData/PropertyInfo>
+#include <KFileMetaData/SimpleExtractionResult>
+#include <QMimeDatabase>
+#include <QMimeType>
+
 using namespace std::chrono_literals;
 
 namespace
@@ -67,6 +74,83 @@ const int ResolveAllItemsLimit = 500;
 // Not only the visible area, but up to ReadAheadPages before and after
 // this area will be resolved.
 const int ReadAheadPages = 5;
+}
+
+QVariant KFileItemModelRolesUpdater::fallbackMetadataValue(const KFileItem &item, const QByteArray &role)
+{
+    qInfo() << "-------------------";
+    qInfo() << "fallbackMetadataValue item.localPath():" << item.localPath();
+
+    if (!item.isLocalFile()) {
+        return QVariant();
+    }
+
+    const QString filePath = item.localPath();
+    QFileInfo fileInfo(filePath);
+    if (!fileInfo.exists()) {
+        return QVariant();
+    }
+
+    const QDateTime currentMTime = fileInfo.lastModified();
+    const qint64 currentSize = fileInfo.size();
+
+    // Check cache first
+    if (m_durationCache.contains(filePath)) {
+        const auto &cached = m_durationCache.value(filePath);
+        if (cached.lastModified == currentMTime && cached.size == currentSize) {
+            qInfo() << "Cached value";
+            return cached.durationString;
+        }
+    }
+
+    // Cache miss - perform extraction
+    QMimeDatabase mimeDb;
+    QMimeType mimeType = mimeDb.mimeTypeForName(item.mimetype());
+
+    // Get the MIME type itself plus any aliases or parent types it might have
+    QStringList candidateMimeTypes;
+    candidateMimeTypes.append(mimeType.name());
+    for (const QString &alias : mimeType.aliases()) {
+        candidateMimeTypes.append(alias);
+    }
+    // Also include parent types if applicable
+    for (const QString &parent : mimeType.allAncestors()) {
+        candidateMimeTypes.append(parent);
+    }
+
+    KFileMetaData::SimpleExtractionResult result(item.localPath(), item.mimetype(), KFileMetaData::ExtractionResult::ExtractMetaData);
+    KFileMetaData::ExtractorCollection extractors;
+    auto extractorList = extractors.fetchExtractors(item.mimetype());
+
+    for (auto extractor : extractorList) {
+        // Check if any of the extractor's supported mimetypes match our candidate list
+        bool matches = false;
+        for (const QString &supportedMime : extractor->mimetypes()) {
+            if (candidateMimeTypes.contains(supportedMime)) {
+                matches = true;
+                break;
+            }
+        }
+
+        if (matches) {
+            extractor->extract(&result);
+            break;
+        }
+    }
+
+    const auto properties = result.properties();
+
+    // Map role back to KFileMetaData property if needed (e.g. "duration" -> Property::Duration)
+    if (role == "duration" && properties.contains(KFileMetaData::Property::Duration)) {
+        KFileMetaData::PropertyInfo propInfo(KFileMetaData::Property::Duration);
+        QString durationStr = propInfo.formatAsDisplayString(properties.value(KFileMetaData::Property::Duration));
+
+        // Save into member cache
+        m_durationCache.insert(filePath, CachedDuration{currentMTime, currentSize, durationStr});
+        return durationStr;
+    }
+
+    return QVariant();
 }
 
 KFileItemModelRolesUpdater::KFileItemModelRolesUpdater(KFileItemModel *model, QObject *parent)
@@ -1471,6 +1555,17 @@ SmallHash KFileItemModelRolesUpdater::rolesData(const KFileItem &item, int index
         applyChangedBalooRolesForItem(item);
     }
 #endif
+
+    // Fallback for duration if it's requested in roles but missing (e.g., folder not indexed by Baloo)
+    if (m_roles.contains("duration")) {
+        if (!data.contains("duration") || data.value("duration").toString().isEmpty()) {
+            QVariant fallbackDuration = fallbackMetadataValue(item, "duration");
+            if (fallbackDuration.isValid()) {
+                data.insert("duration", fallbackDuration);
+            }
+        }
+    }
+
     return data;
 }
 

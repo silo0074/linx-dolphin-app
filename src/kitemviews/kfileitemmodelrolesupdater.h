@@ -363,6 +363,17 @@ private:
      */
     void startDirectorySizeCounting(const KFileItem &item, int index);
 
+    /**
+        Read duration from file if not indexed by Baloo
+    */
+    QVariant fallbackMetadataValue(const KFileItem &item, const QByteArray &role);
+    struct CachedDuration {
+        QDateTime lastModified;
+        qint64 size;
+        QString durationString;
+    };
+    QHash<QString, CachedDuration> m_durationCache;
+
     enum State {
         Idle,
         Paused,
