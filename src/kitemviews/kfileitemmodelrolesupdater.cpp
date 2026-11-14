@@ -78,9 +78,6 @@ const int ReadAheadPages = 5;
 
 QVariant KFileItemModelRolesUpdater::fallbackMetadataValue(const KFileItem &item, const QByteArray &role)
 {
-    qInfo() << "-------------------";
-    qInfo() << "fallbackMetadataValue item.localPath():" << item.localPath();
-
     if (!item.isLocalFile()) {
         return QVariant();
     }
@@ -98,7 +95,6 @@ QVariant KFileItemModelRolesUpdater::fallbackMetadataValue(const KFileItem &item
     if (m_durationCache.contains(filePath)) {
         const auto &cached = m_durationCache.value(filePath);
         if (cached.lastModified == currentMTime && cached.size == currentSize) {
-            qInfo() << "Cached value";
             return cached.durationString;
         }
     }
@@ -473,8 +469,33 @@ QStringList KFileItemModelRolesUpdater::enabledPlugins() const
 
 void KFileItemModelRolesUpdater::setHoverSequenceState(const QUrl &itemUrl, int seqIdx)
 {
+    // Check if video thumbnail sequences are enabled in settings
+    const KConfigGroup globalConfig(KSharedConfig::openConfig(), QStringLiteral("PreviewSettings"));
+    if (!globalConfig.readEntry("EnableVideoThumbnailSequences", true)) {
+        // Kill any ongoing hover sequence preview job immediately
+        killHoverSequencePreviewJob();
+
+        const KFileItem item = m_model->fileItem(itemUrl);
+
+        // Remove from loaded items tracker so it can be re-fetched if the setting is turned back on.
+        m_hoverSequenceLoadedItems.remove(item);
+
+        // Clear any previously cached hover sequence pixmaps for this item
+        // so it stops displaying old cached sequences without requiring a restart.
+        const int index = m_model->index(itemUrl);
+        if (index >= 0) {
+            SmallHash data = m_model->data(index);
+            if (data.contains("hoverSequencePixmaps") && !data["hoverSequencePixmaps"].value<QVector<QPixmap>>().isEmpty()) {
+                data.insert("hoverSequencePixmaps", QVariant::fromValue(QVector<QPixmap>()));
+                setModelData(index, data);
+            }
+        }
+        return;
+    }
+
     const KFileItem item = m_model->fileItem(itemUrl);
 
+    // Hover a new file. Cancel sequence for previous one.
     if (item != m_hoverSequenceItem) {
         killHoverSequencePreviewJob();
     }
@@ -482,6 +503,7 @@ void KFileItemModelRolesUpdater::setHoverSequenceState(const QUrl &itemUrl, int 
     m_hoverSequenceItem = item;
     m_hoverSequenceIndex = seqIdx;
 
+    // Check if previews are globally turned off in the view mode.
     if (!m_previewShown) {
         return;
     }

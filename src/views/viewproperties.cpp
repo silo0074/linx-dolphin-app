@@ -493,15 +493,12 @@ void ViewProperties::setZoomLevel(int zoomLevel)
         switch (viewMode()) {
         case DolphinView::IconsView:
             m_node->setIconsZoomLevel(zoomLevel);
-            qInfo() << "ViewProperties::setZoomLevel: set IconsView zoom:" << zoomLevel;
             break;
         case DolphinView::CompactView:
             m_node->setCompactZoomLevel(zoomLevel);
-            qInfo() << "ViewProperties::setZoomLevel: set CompactView zoom:" << zoomLevel;
             break;
         case DolphinView::DetailsView:
             m_node->setDetailsZoomLevel(zoomLevel);
-            qInfo() << "ViewProperties::setZoomLevel: set DetailsView zoom:" << zoomLevel;
             break;
         case DolphinView::ColumnsView:
             m_node->setColumnsZoomLevel(zoomLevel);
@@ -515,17 +512,15 @@ int ViewProperties::zoomLevel() const
 {
     switch (viewMode()) {
     case DolphinView::IconsView:
-        qInfo() << "ViewProperties::zoomLevel: get IconsView zoom:" << m_node->iconsZoomLevel();
         return m_node->iconsZoomLevel();
     case DolphinView::CompactView:
         return m_node->compactZoomLevel();
     case DolphinView::DetailsView:
-        qInfo() << "ViewProperties::zoomLevel: get DetailsView zoom:" << m_node->detailsZoomLevel();
         return m_node->detailsZoomLevel();
     case DolphinView::ColumnsView:
         return m_node->columnsZoomLevel();
     }
-    qInfo() << "ViewProperties::zoomLevel: return -1";
+
     return -1;
 }
 

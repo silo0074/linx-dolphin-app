@@ -30,6 +30,7 @@ namespace
 const int DefaultMaxLocalPreviewSize = 0; // 0 MB
 const int DefaultMaxRemotePreviewSize = 0; // 0 MB
 const bool EnableRemoteFolderThumbnail = false;
+const bool EnableVideoThumbnailSequences = true;
 }
 
 PreviewsSettingsPage::PreviewsSettingsPage(QWidget *parent)
@@ -109,10 +110,14 @@ PreviewsSettingsPage::PreviewsSettingsPage(QWidget *parent)
 
     QFormLayout *formLayout = new QFormLayout();
 
+    // Enable preview sequence
+    m_enableVideoThumbnailSequences = new QCheckBox(i18nc("@option:check", "Show animated preview sequence when a video is hovered."), this);
+
     QLabel *localGroupLabel = new QLabel(i18nc("@title:group", "Local storage:"));
     // Makes sure it has the same height as the labeled sizeBoxLayout
     localGroupLabel->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::MinimumExpanding);
     formLayout->addRow(localGroupLabel, localFileSizeBoxLayout);
+    formLayout->addRow(QString(), m_enableVideoThumbnailSequences);
 
     QLabel *remoteGroupLabel = new QLabel(i18nc("@title:group", "Remote storage:"));
     remoteGroupLabel->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::MinimumExpanding);
@@ -133,6 +138,7 @@ PreviewsSettingsPage::PreviewsSettingsPage(QWidget *parent)
     connect(m_localFileSizeBox, &QSpinBox::valueChanged, this, &PreviewsSettingsPage::changed);
     connect(m_remoteFileSizeBox, &QSpinBox::valueChanged, this, &PreviewsSettingsPage::changed);
     connect(m_enableRemoteFolderThumbnail, &QCheckBox::toggled, this, &PreviewsSettingsPage::changed);
+    connect(m_enableVideoThumbnailSequences, &QCheckBox::toggled, this, &PreviewsSettingsPage::changed);
 }
 
 PreviewsSettingsPage::~PreviewsSettingsPage() = default;
@@ -168,6 +174,8 @@ void PreviewsSettingsPage::applySettings()
 
     globalConfig.writeEntry("EnableRemoteFolderThumbnail", m_enableRemoteFolderThumbnail->isChecked(), KConfigBase::Normal | KConfigBase::Global);
 
+    globalConfig.writeEntry("EnableVideoThumbnailSequences", m_enableVideoThumbnailSequences->isChecked(), KConfigBase::Normal | KConfigBase::Global);
+
     globalConfig.sync();
 }
 
@@ -176,6 +184,7 @@ void PreviewsSettingsPage::restoreDefaults()
     m_localFileSizeBox->setValue(DefaultMaxLocalPreviewSize);
     m_remoteFileSizeBox->setValue(DefaultMaxRemotePreviewSize);
     m_enableRemoteFolderThumbnail->setChecked(EnableRemoteFolderThumbnail);
+    m_enableVideoThumbnailSequences->setChecked(EnableVideoThumbnailSequences);
 }
 
 void PreviewsSettingsPage::showEvent(QShowEvent *event)
@@ -237,6 +246,8 @@ void PreviewsSettingsPage::loadSettings()
     m_remoteFileSizeBox->setValue(maxRemoteMByteSize);
 
     m_enableRemoteFolderThumbnail->setChecked(globalConfig.readEntry("EnableRemoteFolderThumbnail", EnableRemoteFolderThumbnail));
+
+    m_enableVideoThumbnailSequences->setChecked(globalConfig.readEntry("EnableVideoThumbnailSequences", EnableVideoThumbnailSequences));
 }
 
 #include "moc_previewssettingspage.cpp"
