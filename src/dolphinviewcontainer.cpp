@@ -8,12 +8,8 @@
 
 #include "admin/bar.h"
 #include "admin/workerintegration.h"
-#include "dolphin_compactmodesettings.h"
 #include "dolphin_contentdisplaysettings.h"
-#include "dolphin_detailsmodesettings.h"
 #include "dolphin_generalsettings.h"
-#include "dolphin_iconsmodesettings.h"
-#include "dolphindebug.h"
 #include "dolphinplacesmodelsingleton.h"
 #include "filterbar/filterbar.h"
 #include "global.h"
@@ -1076,6 +1072,12 @@ void DolphinViewContainer::slotUrlNavigatorLocationAboutToBeChanged(const QUrl &
 
 void DolphinViewContainer::slotUrlNavigatorLocationChanged(const QUrl &url)
 {
+    // Retrieve any pending file interception stored by DolphinUrlNavigator
+    QUrl fileToSelect;
+    if (auto *dolphinNavigator = qobject_cast<DolphinUrlNavigator *>(m_urlNavigator.get())) {
+        fileToSelect = dolphinNavigator->fileToSelect();
+    }
+
     if (m_urlNavigatorConnected) {
         m_urlNavigatorConnected->slotReturnPressed();
     }
@@ -1105,6 +1107,16 @@ void DolphinViewContainer::slotUrlNavigatorLocationChanged(const QUrl &url)
 
         m_view->setUrl(url);
         tryRestoreViewState();
+
+        // If a file was specified, select and highlight it after contents render.
+        if (fileToSelect.isValid()) {
+            auto connection = std::make_shared<QMetaObject::Connection>();
+            *connection = connect(m_view, &DolphinView::directoryLoadingCompleted, this, [this, fileToSelect, connection]() {
+                m_view->markUrlsAsSelected({fileToSelect});
+                m_view->markUrlAsCurrent(fileToSelect);
+                QObject::disconnect(*connection);
+            });
+        }
 
         if (m_grabFocusOnUrlChange && isActive()) {
             // When an URL has been entered, the view should get the focus.

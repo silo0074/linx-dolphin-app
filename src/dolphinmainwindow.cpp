@@ -37,7 +37,6 @@
 #include "views/dolphinremoteencoding.h"
 #include "views/dolphinviewactionhandler.h"
 #include "views/draganddrophelper.h"
-#include "views/viewproperties.h"
 
 #include <KActionCollection>
 #include <KActionMenu>

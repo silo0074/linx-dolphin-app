@@ -86,6 +86,13 @@ public:
      */
     bool readOnlyBadgeVisible() const;
 
+    /**
+     * When paster URL is not a folder, intercept it before KUrlNavigator,
+     * remove the file from path and select it later.
+     */
+    void setLocationUrl(const QUrl &url);
+    QUrl fileToSelect() const;
+
 public Q_SLOTS:
     /**
      * Switches to "breadcrumb" mode if the editable mode is not set to be
@@ -104,6 +111,9 @@ protected:
      * Return focus back to the view when pressing Escape and this would have no other effect (e.g. deselecting or changing edit mode).
      */
     void keyPressEvent(QKeyEvent *keyEvent) override;
+
+private:
+    QUrl m_fileToSelect;
 };
 
 #endif // DOLPHINURLNAVIGATOR_H

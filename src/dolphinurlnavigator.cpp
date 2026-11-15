@@ -155,4 +155,27 @@ void DolphinUrlNavigator::keyPressEvent(QKeyEvent *keyEvent)
     KUrlNavigator::keyPressEvent(keyEvent);
 }
 
+void DolphinUrlNavigator::setLocationUrl(const QUrl &url)
+{
+    QUrl targetUrl = url;
+    m_fileToSelect.clear();
+
+    // Intercept local file paths before KUrlNavigator records them in history
+    if (targetUrl.isLocalFile()) {
+        QFileInfo fileInfo(targetUrl.toLocalFile());
+        if (fileInfo.exists() && fileInfo.isFile()) {
+            m_fileToSelect = targetUrl;
+            targetUrl = QUrl::fromLocalFile(fileInfo.absolutePath());
+        }
+    }
+
+    // Call the base KUrlNavigator method with the clean parent directory
+    KUrlNavigator::setLocationUrl(targetUrl);
+}
+
+QUrl DolphinUrlNavigator::fileToSelect() const
+{
+    return m_fileToSelect;
+}
+
 #include "moc_dolphinurlnavigator.cpp"
