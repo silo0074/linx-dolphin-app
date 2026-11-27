@@ -1385,8 +1385,8 @@ void DolphinView::slotHeaderContextMenuRequested(const QPointF &pos)
 {
     ViewProperties props(viewPropertiesUrl());
 
-    QPointer<QMenu> menu = new QMenu(this);
-    QMenu *const rawMenu = menu;
+    QMenu *const rawMenu = new QMenu(this);
+    QPointer<QMenu> menu = rawMenu;
     rawMenu->setToolTipsVisible(true);
 
     KItemListView *view = m_container->controller()->view();
@@ -1823,10 +1823,10 @@ void DolphinView::updateSortHiddenLast(bool hiddenLast)
     Q_EMIT viewSettingsChanged(props.isDefaults());
 }
 
-QPair<bool, QString> DolphinView::pasteInfo() const
+std::pair<bool, QString> DolphinView::pasteInfo() const
 {
     const QMimeData *mimeData = QApplication::clipboard()->mimeData();
-    QPair<bool, QString> info;
+    std::pair<bool, QString> info;
     info.second = KIO::pasteActionText(mimeData, &info.first, rootItem());
     return info;
 }
@@ -2934,6 +2934,14 @@ int DolphinView::horizontalScrollBarHeight() const
 {
     if (m_container && m_container->horizontalScrollBar() && m_container->horizontalScrollBar()->isVisible()) {
         return m_container->horizontalScrollBar()->height();
+    }
+    return 0;
+}
+
+int DolphinView::verticalScrollBarWidth() const
+{
+    if (m_container && m_container->verticalScrollBar() && m_container->verticalScrollBar()->isVisible()) {
+        return m_container->verticalScrollBar()->width();
     }
     return 0;
 }
