@@ -25,6 +25,8 @@
 #include <QVBoxLayout>
 
 #include "dolphin_informationpanelsettings.h"
+#include "dolphinmainwindow.h"
+#include "dolphinviewcontainer.h"
 
 InformationPanel::InformationPanel(QWidget *parent)
     : Panel(parent)
@@ -428,6 +430,30 @@ void InformationPanel::init()
         m_inConfigurationMode = false;
     });
     connect(m_content, &InformationPanelContent::contextMenuRequested, this, &InformationPanel::showContextMenu);
+
+    // Connect to tagsModified to refresh tags view
+    connect(m_content, &InformationPanelContent::tagsModified, this, [this]() {
+        // Iterate through top-level widgets to find DolphinMainWindow instances
+        const auto topWidgets = QApplication::topLevelWidgets();
+        for (QWidget *widget : topWidgets) {
+            if (auto mainWindow = qobject_cast<DolphinMainWindow *>(widget)) {
+                // Find all view containers or tabs within this main window
+                const auto containers = mainWindow->findChildren<DolphinViewContainer *>();
+
+                for (DolphinViewContainer *container : containers) {
+                    if (container) {
+                        QUrl currentUrl = container->url();
+
+                        // Check if the current view's URL starts with the "tags" scheme
+                        if (currentUrl.scheme() == QLatin1String("tags")) {
+                            // Trigger a reload so Baloo's updated xattrs/indices populate the view
+                            container->reload();
+                        }
+                    }
+                }
+            }
+        }
+    });
 
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);

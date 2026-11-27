@@ -82,6 +82,7 @@ Q_SIGNALS:
     void urlActivated(const QUrl &url);
     void configurationFinished();
     void contextMenuRequested(const QPoint &pos);
+    void tagsModified();
 
 public Q_SLOTS:
     /**
