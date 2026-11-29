@@ -109,7 +109,7 @@ int main(int argc, char **argv)
     KIconTheme::initTheme();
 
     QApplication app(argc, argv);
-    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("org.kde.dolphin"), app.windowIcon()));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("org.kde.dolphin.linx"), app.windowIcon()));
 
 #if HAVE_STYLE_MANAGER
     /**
@@ -130,7 +130,7 @@ int main(int argc, char **argv)
 
     KAboutData aboutData(
         QStringLiteral("dolphin"),
-        i18n("Dolphin"),
+        i18n("Dolphin LinX"),
         QStringLiteral(DOLPHIN_VERSION_STRING),
         i18nc("@title", "File Manager"),
         KAboutLicense::GPL,
