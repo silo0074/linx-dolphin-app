@@ -7,6 +7,7 @@
 #include "previewssettingspage.h"
 
 #include "dolphin_generalsettings.h"
+#include "dolphinconfigsync.h"
 #include "settings/servicemodel.h"
 
 #include <KContextualHelpButton>
@@ -176,7 +177,9 @@ void PreviewsSettingsPage::applySettings()
 
     globalConfig.writeEntry("EnableVideoThumbnailSequences", m_enableVideoThumbnailSequences->isChecked(), KConfigBase::Normal | KConfigBase::Global);
 
-    globalConfig.sync();
+    globalConfig.writeEntry("EnableVideoThumbnailSequences", m_enableVideoThumbnailSequences->isChecked(), KConfigBase::Normal | KConfigBase::Global);
+
+    Dolphin::syncConfig(globalConfig);
 }
 
 void PreviewsSettingsPage::restoreDefaults()

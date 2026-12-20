@@ -11,6 +11,7 @@
 #include "admin/workerintegration.h"
 #include "dolphin_generalsettings.h"
 #include "dolphinbookmarkhandler.h"
+#include "dolphinconfigsync.h"
 #include "dolphincontextmenu.h"
 #include "dolphindockwidget.h"
 #include "dolphinmainwindowadaptor.h"
@@ -281,12 +282,11 @@ DolphinMainWindow::~DolphinMainWindow()
     // This fixes a crash on Wayland when closing the mainwindow while another dialog is open.
     disconnect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, &DolphinMainWindow::updatePasteAction);
 
-    // This fixes a crash in dolphinmainwindowtest where the connection below fires even though the KMainWindow destructor of this object is already running.
-    Q_ASSERT(qobject_cast<DolphinDockWidget *>(m_placesPanel->parent()));
-    disconnect(static_cast<DolphinDockWidget *>(m_placesPanel->parent()),
-               &DolphinDockWidget::visibilityChanged,
-               this,
-               &DolphinMainWindow::slotPlacesPanelVisibilityChanged);
+    // The docks hide while the base class destructors run which would call slots of this object.
+    const auto docks = findChildren<DolphinDockWidget *>();
+    for (DolphinDockWidget *dock : docks) {
+        disconnect(dock, &DolphinDockWidget::visibilityChanged, this, nullptr);
+    }
 }
 
 QVector<DolphinViewContainer *> DolphinMainWindow::viewContainers() const
@@ -482,7 +482,7 @@ void DolphinMainWindow::addToPlaces()
         url = m_activeViewContainer->url();
         name = m_activeViewContainer->placesText();
     } else {
-        const auto dirToAdd = m_activeViewContainer->view()->selectedItems().first();
+        const auto dirToAdd = m_activeViewContainer->view()->selectedItems().constFirst();
         url = dirToAdd.url();
         name = dirToAdd.name();
     }
@@ -771,7 +771,7 @@ void DolphinMainWindow::slotSaveSession()
         // Copy the config in the main thread so sync() can safely run in the worker.
         QSharedPointer<KConfig> configCopy(config->copyTo(config->name()));
         auto future = QtConcurrent::run([configCopy]() {
-            configCopy->sync();
+            Dolphin::syncConfig(*configCopy);
         });
         m_sessionSaveWatcher->setFuture(future);
     }
@@ -954,7 +954,7 @@ void DolphinMainWindow::updatePasteAction()
     const std::pair<bool, QString> pasteInfo = m_activeViewContainer->view()->pasteInfo();
     pasteAction->setEnabled(pasteInfo.first);
     m_disabledActionNotifier->setDisabledReason(pasteAction,
-                                                m_activeViewContainer->rootItem().isWritable()
+                                                m_activeViewContainer->view()->isFolderWritable()
                                                     ? i18nc("@info", "Cannot paste: The clipboard is empty.")
                                                     : i18nc("@info", "Cannot paste: You do not have permission to write into this folder."));
     pasteAction->setText(pasteInfo.second);
@@ -1346,7 +1346,7 @@ void DolphinMainWindow::toggleShowMenuBar()
     menuBar()->setVisible(showMenuBarAction->isChecked());
     KConfigGroup group = KSharedConfig::openConfig()->group(QStringLiteral("MainWindow"));
     group.writeEntry("MenuBar", showMenuBarAction->isChecked() ? "Enabled" : "Disabled");
-    group.sync();
+    Dolphin::syncConfig(group);
 }
 
 QPointer<QAction> DolphinMainWindow::preferredSearchTool()
@@ -1653,6 +1653,8 @@ void DolphinMainWindow::updateHamburgerMenu()
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::ConfigureToolbars)));
     configureMenu->addAction(ac->action(KStandardAction::name(KStandardAction::Preferences)));
     hamburgerMenu->hideActionsOf(configureMenu);
+
+    hamburgerMenu->hideActionsOf(ac->action(QStringLiteral("view_settings"))->menu());
 }
 
 void DolphinMainWindow::slotPlaceActivated(const QUrl &url)
@@ -2963,6 +2965,8 @@ void DolphinMainWindow::updateSplitActions()
             m_splitViewAction->setMenu(new QMenu(this));
             m_splitViewAction->addAction(moveToTabsAction);
             m_splitViewAction->addAction(popoutSplitAction);
+            auto hamburgerMenu = static_cast<KHamburgerMenu *>(actionCollection()->action(KStandardAction::name(KStandardAction::HamburgerMenu)));
+            hamburgerMenu->hideActionsOf(m_splitViewAction->menu());
         }
     } else {
         m_splitViewAction->setIconText(i18nc("@action:intoolbar Split view", "Split"));
