@@ -160,7 +160,7 @@ Bar::Bar(const std::shared_ptr<const DolphinQuery> &dolphinQuery, QWidget *paren
     // the text for a while
     m_startSearchTimer = new QTimer(this);
     m_startSearchTimer->setSingleShot(true);
-    m_startSearchTimer->setInterval(500);
+    m_startSearchTimer->setInterval(2000);
     connect(m_startSearchTimer, &QTimer::timeout, this, &Bar::commitCurrentConfiguration);
 
     updateStateToMatch(dolphinQuery);
