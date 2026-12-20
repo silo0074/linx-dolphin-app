@@ -411,6 +411,42 @@ QWidget *Popup::init()
     lineAfter->setFrameShadow(QFrame::Sunken);
     advancedSearchMainLayout->addWidget(lineAfter);
 
+    advancedSearchMainLayout->addSpacing(Dolphin::VERTICAL_SPACER_HEIGHT);
+
+    // --- Search Modifiers (Query Syntax) ---
+    auto modifiersHeader = new QLabel(i18nc("@label:group", "Modifiers"), m_advancedSearchContainerWidget);
+    modifiersHeader->setFont(boldFont);
+    advancedSearchMainLayout->addWidget(modifiersHeader);
+
+    auto excludeLabel = new QLabel(i18nc("@label", "Exclude word or folder"), m_advancedSearchContainerWidget);
+    auto excludeHelpButton = new KContextualHelpButton(
+        xi18nc("@info about excluding words or folders from search",
+               "<para>Exclude items from results using prefix modifiers:</para>"
+               "<list>"
+               "<item><icode>-</icode> excludes a word (e.g. <icode>report -draft</icode>).</item>"
+               "<item><icode>-/</icode> excludes a folder (e.g. <icode>cat -/excluded_folder</icode>).</item>"
+               "</list>"
+               "<para><emphasis>Tips:</emphasis></para>"
+               "<list>"
+               "<item>To search for a literal hyphen (<icode>-</icode>), surround it in double quotes (e.g. <icode>\"-draft\"</icode>).</item>"
+               "<item>If a folder name contains spaces, replace the spaces with underscores (<icode>_</icode>).</item>"
+               "</list>"),
+        excludeLabel,
+        m_advancedSearchContainerWidget);
+
+    auto excludeRowLayout = new QHBoxLayout();
+    excludeRowLayout->setContentsMargins(0, 0, 0, 0);
+    excludeRowLayout->addWidget(excludeLabel);
+    excludeRowLayout->addWidget(excludeHelpButton);
+    excludeRowLayout->addStretch();
+    advancedSearchMainLayout->addLayout(excludeRowLayout);
+
+    // Horizontal line after info section
+    // auto hrInfo = new QFrame(m_advancedSearchContainerWidget);
+    // hrInfo->setFrameShape(QFrame::HLine);
+    // hrInfo->setFrameShadow(QFrame::Sunken);
+    // advancedSearchMainLayout->addWidget(hrInfo);
+
     verticalMainLayout->addWidget(m_advancedSearchContainerWidget);
 
     // Connections for advanced settings checkboxes/radios
