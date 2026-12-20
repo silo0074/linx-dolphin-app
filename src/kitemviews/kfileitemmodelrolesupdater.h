@@ -15,12 +15,22 @@
 #include "config-dolphin.h"
 #include <KFileItem>
 
+#include <KFileMetaData/ExtractionResult>
+#include <KFileMetaData/ExtractorCollection>
+#include <KFileMetaData/PropertyInfo>
+#include <KFileMetaData/SimpleExtractionResult>
 #include <QElapsedTimer>
+#include <QFutureWatcher>
 #include <QHash>
+#include <QMimeDatabase>
+#include <QMimeType>
 #include <QObject>
 #include <QSet>
 #include <QSize>
 #include <QStringList>
+#include <QThreadPool>
+#include <QtConcurrentRun>
+#include <atomic>
 
 class KDirectoryContentsCounter;
 class KFileItemModel;
@@ -366,13 +376,26 @@ private:
     /**
         Read duration from file if not indexed by Baloo
     */
-    QVariant fallbackMetadataValue(const KFileItem &item, const QByteArray &role);
     struct CachedDuration {
         QDateTime lastModified;
         qint64 size;
         QString durationString;
     };
+    struct DurationResult {
+        QString filePath;
+        QDateTime lastModified;
+        qint64 size = 0;
+        QString durationString;
+    };
+
+    void requestDurationFallback(const KFileItem &item);
+    void applyDurationFallbackResult(const DurationResult &res);
+
+    QThreadPool m_durationThreadPool;
+    std::atomic<quint64> m_durationGeneration{0};
     QHash<QString, CachedDuration> m_durationCache;
+    QSet<QString> m_pendingDurationPaths;
+    QList<QPointer<QObject>> m_durationWatchers; // or store QFutureWatcher<DurationResult>* and clean up in ~KFileItemModelRolesUpdater()
 
     enum State {
         Idle,

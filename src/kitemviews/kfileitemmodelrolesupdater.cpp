@@ -42,13 +42,6 @@
 #include <QTimer>
 #include <chrono>
 
-#include <KFileMetaData/ExtractionResult>
-#include <KFileMetaData/ExtractorCollection>
-#include <KFileMetaData/PropertyInfo>
-#include <KFileMetaData/SimpleExtractionResult>
-#include <QMimeDatabase>
-#include <QMimeType>
-
 using namespace std::chrono_literals;
 
 namespace
@@ -76,77 +69,109 @@ const int ResolveAllItemsLimit = 500;
 const int ReadAheadPages = 5;
 }
 
-QVariant KFileItemModelRolesUpdater::fallbackMetadataValue(const KFileItem &item, const QByteArray &role)
+void KFileItemModelRolesUpdater::requestDurationFallback(const KFileItem &item)
 {
     if (!item.isLocalFile()) {
-        return QVariant();
+        return;
     }
 
     const QString filePath = item.localPath();
+    const QString mime = item.mimetype();
+    if (!mime.startsWith(QLatin1String("audio/")) && !mime.startsWith(QLatin1String("video/"))) {
+        return;
+    }
+
+    if (m_pendingDurationPaths.contains(filePath)) {
+        return;
+    }
+
     QFileInfo fileInfo(filePath);
     if (!fileInfo.exists()) {
-        return QVariant();
+        return;
     }
 
     const QDateTime currentMTime = fileInfo.lastModified();
     const qint64 currentSize = fileInfo.size();
 
-    // Check cache first
-    if (m_durationCache.contains(filePath)) {
-        const auto &cached = m_durationCache.value(filePath);
-        if (cached.lastModified == currentMTime && cached.size == currentSize) {
-            return cached.durationString;
+    if (const auto it = m_durationCache.constFind(filePath); it != m_durationCache.constEnd()) {
+        if (it->lastModified == currentMTime && it->size == currentSize) {
+            return;
         }
     }
 
-    // Cache miss - perform extraction
-    QMimeDatabase mimeDb;
-    QMimeType mimeType = mimeDb.mimeTypeForName(item.mimetype());
+    m_pendingDurationPaths.insert(filePath);
 
-    // Get the MIME type itself plus any aliases or parent types it might have
-    QStringList candidateMimeTypes;
-    candidateMimeTypes.append(mimeType.name());
-    for (const QString &alias : mimeType.aliases()) {
-        candidateMimeTypes.append(alias);
-    }
-    // Also include parent types if applicable
-    for (const QString &parent : mimeType.allAncestors()) {
-        candidateMimeTypes.append(parent);
-    }
+    const quint64 gen = m_durationGeneration.load(std::memory_order_acquire);
+    auto *watcher = new QFutureWatcher<DurationResult>(this);
+    // Prevents calling into a destroyed updater on finished.
+    QPointer<KFileItemModelRolesUpdater> guard(this);
 
-    KFileMetaData::SimpleExtractionResult result(item.localPath(), item.mimetype(), KFileMetaData::ExtractionResult::ExtractMetaData);
-    KFileMetaData::ExtractorCollection extractors;
-    auto extractorList = extractors.fetchExtractors(item.mimetype());
+    connect(watcher, &QFutureWatcher<DurationResult>::finished, this, [guard, watcher, gen]() {
+        const DurationResult res = watcher->result();
+        watcher->deleteLater();
+        if (!guard || gen != guard->m_durationGeneration.load(std::memory_order_acquire)) {
+            return;
+        }
+        guard->applyDurationFallbackResult(res);
+    });
 
-    for (auto extractor : extractorList) {
-        // Check if any of the extractor's supported mimetypes match our candidate list
-        bool matches = false;
-        for (const QString &supportedMime : extractor->mimetypes()) {
-            if (candidateMimeTypes.contains(supportedMime)) {
-                matches = true;
+    const QString mimeCopy = mime;
+    watcher->setFuture(QtConcurrent::run(&m_durationThreadPool, [this, gen, filePath, mimeCopy, currentMTime, currentSize]() -> DurationResult {
+        DurationResult res{filePath, currentMTime, currentSize, {}};
+
+        // Fast-exit if the user already navigated away before this queued task started
+        if (gen != m_durationGeneration.load(std::memory_order_acquire)) {
+            return res;
+        }
+
+        thread_local QMimeDatabase tlMimeDb;
+        thread_local KFileMetaData::ExtractorCollection tlExtractors;
+
+        QMimeType mimeType = tlMimeDb.mimeTypeForName(mimeCopy);
+        QStringList candidateMimeTypes{mimeType.name()};
+        candidateMimeTypes += mimeType.aliases();
+        candidateMimeTypes += mimeType.allAncestors();
+
+        KFileMetaData::SimpleExtractionResult result(filePath, mimeCopy, KFileMetaData::ExtractionResult::ExtractMetaData);
+        const auto extractorList = tlExtractors.fetchExtractors(mimeCopy);
+
+        for (auto *extractor : extractorList) {
+            const QStringList supported = extractor->mimetypes();
+            const bool matches = std::any_of(candidateMimeTypes.cbegin(), candidateMimeTypes.cend(), [&supported](const QString &candidate) {
+                return supported.contains(candidate);
+            });
+            if (matches) {
+                extractor->extract(&result);
                 break;
             }
         }
 
-        if (matches) {
-            extractor->extract(&result);
-            break;
+        const auto properties = result.properties();
+        if (properties.contains(KFileMetaData::Property::Duration)) {
+            KFileMetaData::PropertyInfo propInfo(KFileMetaData::Property::Duration);
+            res.durationString = propInfo.formatAsDisplayString(properties.value(KFileMetaData::Property::Duration));
         }
+        return res;
+    }));
+}
+
+void KFileItemModelRolesUpdater::applyDurationFallbackResult(const DurationResult &res)
+{
+    m_pendingDurationPaths.remove(res.filePath);
+    m_durationCache.insert(res.filePath, CachedDuration{res.lastModified, res.size, res.durationString});
+
+    if (res.durationString.isEmpty() || !m_model) {
+        return;
     }
 
-    const auto properties = result.properties();
-
-    // Map role back to KFileMetaData property if needed (e.g. "duration" -> Property::Duration)
-    if (role == "duration" && properties.contains(KFileMetaData::Property::Duration)) {
-        KFileMetaData::PropertyInfo propInfo(KFileMetaData::Property::Duration);
-        QString durationStr = propInfo.formatAsDisplayString(properties.value(KFileMetaData::Property::Duration));
-
-        // Save into member cache
-        m_durationCache.insert(filePath, CachedDuration{currentMTime, currentSize, durationStr});
-        return durationStr;
+    const int index = m_model->index(QUrl::fromLocalFile(res.filePath));
+    if (index < 0) {
+        return;
     }
 
-    return QVariant();
+    SmallHash data;
+    data.insert("duration", res.durationString);
+    setModelData(index, data);
 }
 
 KFileItemModelRolesUpdater::KFileItemModelRolesUpdater(KFileItemModel *model, QObject *parent)
@@ -209,6 +234,7 @@ KFileItemModelRolesUpdater::KFileItemModelRolesUpdater(KFileItemModel *model, QO
 
     m_directoryContentsCounter = new KDirectoryContentsCounter(m_model, this);
     connect(m_directoryContentsCounter, &KDirectoryContentsCounter::result, this, &KFileItemModelRolesUpdater::slotDirectoryContentsCountReceived);
+    m_durationThreadPool.setMaxThreadCount(qBound(1, QThread::idealThreadCount() / 4, 4));
 
     const auto plugins = KPluginMetaData::findPlugins(QStringLiteral("kf6/overlayicon"), {}, KPluginMetaData::AllowEmptyMetaData);
     for (const KPluginMetaData &data : plugins) {
@@ -226,6 +252,9 @@ KFileItemModelRolesUpdater::KFileItemModelRolesUpdater(KFileItemModel *model, QO
 
 KFileItemModelRolesUpdater::~KFileItemModelRolesUpdater()
 {
+    m_durationGeneration.fetch_add(1, std::memory_order_acq_rel);
+    m_durationThreadPool.clear(); // Drops tasks that haven't started running yet
+    m_durationThreadPool.waitForDone();
     killPreviewJob();
 }
 
@@ -593,6 +622,9 @@ void KFileItemModelRolesUpdater::slotItemsRemoved(const KItemRangeList &itemRang
         m_recentlyChangedItemsTimer->stop();
         m_changedItems.clear();
         m_hoverSequenceLoadedItems.clear();
+        m_durationGeneration.fetch_add(1, std::memory_order_acq_rel);
+        m_durationThreadPool.clear(); // Drops tasks that haven't started running yet
+        m_pendingDurationPaths.clear();
 
         killPreviewJob();
         if (!m_model->showDirectoriesOnly()) {
@@ -1581,9 +1613,17 @@ SmallHash KFileItemModelRolesUpdater::rolesData(const KFileItem &item, int index
     // Fallback for duration if it's requested in roles but missing (e.g., folder not indexed by Baloo)
     if (m_roles.contains("duration")) {
         if (!data.contains("duration") || data.value("duration").toString().isEmpty()) {
-            QVariant fallbackDuration = fallbackMetadataValue(item, "duration");
-            if (fallbackDuration.isValid()) {
-                data.insert("duration", fallbackDuration);
+            const QString filePath = item.localPath();
+            QFileInfo fileInfo(filePath);
+            if (item.isLocalFile() && fileInfo.exists()) {
+                const auto it = m_durationCache.constFind(filePath);
+                if (it != m_durationCache.constEnd() && it->lastModified == fileInfo.lastModified() && it->size == fileInfo.size()) {
+                    if (!it->durationString.isEmpty()) {
+                        data.insert("duration", it->durationString);
+                    }
+                } else {
+                    requestDurationFallback(item);
+                }
             }
         }
     }
