@@ -401,6 +401,11 @@ void DolphinViewContainer::connectUrlNavigator(DolphinUrlNavigator *urlNavigator
     // Aside from these, only visual things need to be connected.
     connect(urlNavigator, &DolphinUrlNavigator::activated, this, &DolphinViewContainer::activate);
 
+    connect(m_urlNavigator.get(), &DolphinUrlNavigator::fileSelectionRequested, this, &DolphinViewContainer::selectFileWhenReady);
+    if (urlNavigator) {
+        connect(urlNavigator, &DolphinUrlNavigator::fileSelectionRequested, this, &DolphinViewContainer::selectFileWhenReady);
+    }
+
     m_urlNavigatorConnected = urlNavigator;
 }
 
@@ -1115,12 +1120,7 @@ void DolphinViewContainer::slotUrlNavigatorLocationChanged(const QUrl &url)
 
         // If a file was specified, select and highlight it after contents render.
         if (fileToSelect.isValid()) {
-            auto connection = std::make_shared<QMetaObject::Connection>();
-            *connection = connect(m_view, &DolphinView::directoryLoadingCompleted, this, [this, fileToSelect, connection]() {
-                m_view->markUrlsAsSelected({fileToSelect});
-                m_view->markUrlAsCurrent(fileToSelect);
-                QObject::disconnect(*connection);
-            });
+            selectFileWhenReady(fileToSelect);
         }
 
         if (m_grabFocusOnUrlChange && isActive()) {
@@ -1148,6 +1148,37 @@ void DolphinViewContainer::slotUrlNavigatorLocationChanged(const QUrl &url)
         }
         m_urlNavigator->goBack();
     }
+}
+
+void DolphinViewContainer::selectFileWhenReady(const QUrl &fileUrl)
+{
+    if (!fileUrl.isValid()) {
+        return;
+    }
+
+    // Fast path: if the view is already showing this folder and the item is present, select immediately.
+    const QUrl parentUrl = QUrl::fromLocalFile(QFileInfo(fileUrl.toLocalFile()).absolutePath());
+    if (m_view->url().matches(parentUrl, QUrl::StripTrailingSlash)) {
+        // Defer one tick so KUrlNavigator / focus changes don't immediately clobber selection.
+        QTimer::singleShot(0, this, [this, fileUrl]() {
+            if (!qobject_cast<DolphinColumnsView *>(m_view)) {
+                m_view->selectUrlNow(fileUrl);
+            } else {
+                m_view->markUrlAsCurrent(fileUrl);
+            }
+        });
+        return;
+    }
+
+    // Also handle async loading / reloads, using a single-shot connection so stale handlers don't stack.
+    connect(
+        m_view,
+        &DolphinView::directoryLoadingCompleted,
+        this,
+        [this, fileUrl]() {
+            slotUrlSelectionRequested(fileUrl);
+        },
+        Qt::SingleShotConnection);
 }
 
 void DolphinViewContainer::slotUrlSelectionRequested(const QUrl &url)

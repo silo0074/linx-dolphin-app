@@ -542,6 +542,12 @@ public Q_SLOTS:
      */
     void updateViewState();
 
+    /**
+     * Part of select file when file URL is pasted.
+     * Select file when folder is already loaded.
+     */
+    void selectUrlNow(const QUrl &url);
+
     void restoreViewSettingsToDefaults();
 
 Q_SIGNALS:

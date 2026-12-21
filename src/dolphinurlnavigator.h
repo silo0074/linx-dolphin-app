@@ -106,6 +106,8 @@ Q_SIGNALS:
      */
     void requestToLoseFocus();
 
+    void fileSelectionRequested(const QUrl &url);
+
 protected:
     /**
      * Return focus back to the view when pressing Escape and this would have no other effect (e.g. deselecting or changing edit mode).

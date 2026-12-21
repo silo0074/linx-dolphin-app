@@ -169,8 +169,16 @@ void DolphinUrlNavigator::setLocationUrl(const QUrl &url)
         }
     }
 
+    const QUrl previousUrl = locationUrl();
     // Call the base KUrlNavigator method with the clean parent directory
     KUrlNavigator::setLocationUrl(targetUrl);
+
+    // If KUrlNavigator didn't emit urlChanged (folder already open), still select the file.
+    if (!m_fileToSelect.isEmpty() && locationUrl().matches(previousUrl, QUrl::StripTrailingSlash)) {
+        const QUrl fileUrl = m_fileToSelect;
+        m_fileToSelect.clear();
+        Q_EMIT fileSelectionRequested(fileUrl);
+    }
 }
 
 QUrl DolphinUrlNavigator::fileToSelect() const

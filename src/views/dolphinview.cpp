@@ -2206,6 +2206,39 @@ void DolphinView::updateViewState()
     updateSelectionState();
 }
 
+void DolphinView::selectUrlNow(const QUrl &url)
+{
+    if (!url.isValid()) {
+        return;
+    }
+
+    if (m_mode == ColumnsView) {
+        markUrlAsCurrent(url);
+        return;
+    }
+
+    const int index = activeModel()->index(url);
+    if (index < 0) {
+        // Item isn't in the model yet; stage it so directory loading picks it up.
+        m_selectedUrls = {url};
+        m_selectJobCreatedItems = false;
+        m_currentItemUrl = url;
+        m_scrollToCurrentItem = true;
+        return;
+    }
+
+    KItemListSelectionManager *selectionManager = activeSelectionManager();
+    selectionManager->clearSelection();
+    selectionManager->setCurrentItem(index);
+    selectionManager->beginAnchoredSelection(index);
+
+    KItemSet selected;
+    selected.insert(index);
+    selectionManager->setSelectedItems(selected);
+
+    activeItemListView()->scrollToItem(index, KItemListView::ViewItemPosition::Middle);
+}
+
 bool DolphinView::isViewSettingsDefaults() const
 {
     ViewProperties props(viewPropertiesUrl());

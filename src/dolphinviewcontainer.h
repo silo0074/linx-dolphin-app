@@ -438,6 +438,7 @@ private Q_SLOTS:
      * @see KUrlNavigator::urlSelectionRequested
      */
     void slotUrlSelectionRequested(const QUrl &url);
+    void selectFileWhenReady(const QUrl &fileUrl);
 
     /**
      * Is invoked when a redirection is done and changes the

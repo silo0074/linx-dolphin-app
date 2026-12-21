@@ -254,6 +254,7 @@ KFileItemModelRolesUpdater::~KFileItemModelRolesUpdater()
 {
     m_durationGeneration.fetch_add(1, std::memory_order_acq_rel);
     m_durationThreadPool.clear(); // Drops tasks that haven't started running yet
+    // Necessary if the lambda touches 'this' or any member of KFileItemModelRolesUpdater
     m_durationThreadPool.waitForDone();
     killPreviewJob();
 }
